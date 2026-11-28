@@ -9,19 +9,44 @@ import { PAGE_HEIGHT, PAGE_WIDTH, type InkColor, type InkPoint, type InkTool, ty
 
 export type InkTheme = "light" | "dark";
 
+/** The highlighter's pastels, the same in both themes when a pen uses them (older pages). */
+const PASTELS = { amarelo: "#F7E38A", rosa: "#F6BACB", verde: "#BFE5CB", celeste: "#B3D8F2", lilas: "#D6C8F0" };
+
 const INK: Record<InkTheme, Record<InkColor, string>> = {
-  light: { grafite: "#2E404D", azul: "#5D7A8C", amarelo: "#F7E38A", rosa: "#F6BACB", verde: "#BFE5CB" },
-  // Grafite turns white; azul cimento a lighter shade, to be read on the dark page.
-  dark: { grafite: "#ECEEED", azul: "#9FB5C4", amarelo: "#F7E38A", rosa: "#F6BACB", verde: "#BFE5CB" },
+  light: {
+    grafite: "#2E404D",
+    azul: "#5D7A8C",
+    vermelho: "#B23B36",
+    esmeralda: "#2F7A55",
+    roxo: "#6B4FA0",
+    laranja: "#B8621B",
+    ...PASTELS,
+  },
+  // Lighter shades, to be read on the dark page (grafite turns white).
+  dark: {
+    grafite: "#ECEEED",
+    azul: "#9FB5C4",
+    vermelho: "#F08A84",
+    esmeralda: "#7FCFA3",
+    roxo: "#B9A2E8",
+    laranja: "#F2A65E",
+    ...PASTELS,
+  },
 };
 
-/** Highlighters in the dark use the closed colors of section 4.1. */
+/** Highlighters in the dark use the closed colors of section 4.1 (a pen color falls back to one). */
 const HIGHLIGHT_DARK: Record<InkColor, string> = {
-  grafite: "#54486E",
-  azul: "#34586E",
   amarelo: "#6E6230",
   rosa: "#6E3F50",
   verde: "#3D6651",
+  celeste: "#34586E",
+  lilas: "#54486E",
+  grafite: "#54486E",
+  azul: "#34586E",
+  vermelho: "#6E3F50",
+  esmeralda: "#3D6651",
+  roxo: "#54486E",
+  laranja: "#6E6230",
 };
 
 export const PAPER: Record<InkTheme, { page: string; dot: string; rule: string }> = {

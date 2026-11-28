@@ -14,8 +14,37 @@ export const INK_TOOLS = ["caneta", "lapis", "marca_texto"] as const;
 export type InkTool = (typeof INK_TOOLS)[number];
 
 /** Names, not hex: each theme draws them its own way (grafite turns white in the dark). */
-export const INK_COLORS = ["grafite", "azul", "amarelo", "rosa", "verde"] as const;
+export const INK_COLORS = [
+  // Pen and pencil.
+  "grafite",
+  "azul",
+  "vermelho",
+  "esmeralda",
+  "roxo",
+  "laranja",
+  // Highlighter.
+  "amarelo",
+  "rosa",
+  "verde",
+  "celeste",
+  "lilas",
+] as const;
 export type InkColor = (typeof INK_COLORS)[number];
+
+/** Each writing tool has its own colors: picking one never changes the tool. */
+export const PEN_COLORS = [
+  "grafite",
+  "azul",
+  "vermelho",
+  "esmeralda",
+  "roxo",
+  "laranja",
+] as const satisfies readonly InkColor[];
+export const MARKER_COLORS = ["amarelo", "rosa", "verde", "celeste", "lilas"] as const satisfies readonly InkColor[];
+
+export function colorsFor(tool: "caneta" | "lapis" | "marca_texto"): readonly InkColor[] {
+  return tool === "marca_texto" ? MARKER_COLORS : PEN_COLORS;
+}
 
 /** The three thicknesses of each tool, in page units. The highlighter has a fixed width per level. */
 export const STROKE_SIZES: Record<InkTool, readonly [number, number, number]> = {

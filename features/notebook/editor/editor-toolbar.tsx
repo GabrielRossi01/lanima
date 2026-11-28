@@ -4,8 +4,8 @@ import {
   Eraser,
   Highlighter,
   ImagePlus,
-  Lasso,
   MoreHorizontal,
+  MousePointer2,
   Pen,
   Pencil,
   Redo2,
@@ -16,12 +16,10 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { inkColor, type InkTheme } from "@/lib/ink/render";
-import type { InkColor } from "@/lib/ink/strokes";
+import { colorsFor, type InkColor } from "@/lib/ink/strokes";
 import {
   inkToolOf,
   loadTools,
-  MARKER_COLORS,
-  PEN_COLORS,
   pickColor,
   pickEraser,
   pickSize,
@@ -33,24 +31,30 @@ import {
 } from "./tool-store";
 
 const MAIN_TOOLS: { tool: Tool; label: string; icon: LucideIcon }[] = [
+  { tool: "selecionar", label: "Selecionar", icon: MousePointer2 },
   { tool: "caneta", label: "Caneta", icon: Pen },
   { tool: "lapis", label: "Lápis", icon: Pencil },
   { tool: "marca_texto", label: "Marca-texto", icon: Highlighter },
   { tool: "borracha", label: "Borracha", icon: Eraser },
 ];
-/** On phones these three wait under "Mais ferramentas". */
+/** On phones these wait under "Mais ferramentas". */
 const MORE_TOOLS: { tool: Tool; label: string; icon: LucideIcon }[] = [
-  { tool: "laco", label: "Laço: selecionar, mover e apagar", icon: Lasso },
   { tool: "texto", label: "Caixa de texto", icon: Type },
 ];
 
-const SWATCHES: { color: InkColor; label: string; marker: boolean }[] = [
-  { color: PEN_COLORS[0], label: "grafite", marker: false },
-  { color: PEN_COLORS[1], label: "azul cimento", marker: false },
-  { color: MARKER_COLORS[0], label: "marca-texto amarelo", marker: true },
-  { color: MARKER_COLORS[1], label: "marca-texto rosa", marker: true },
-  { color: MARKER_COLORS[2], label: "marca-texto verde", marker: true },
-];
+const COLOR_LABELS: Record<InkColor, string> = {
+  grafite: "grafite",
+  azul: "azul cimento",
+  vermelho: "vermelho",
+  esmeralda: "verde",
+  roxo: "roxo",
+  laranja: "laranja",
+  amarelo: "amarelo",
+  rosa: "rosa",
+  verde: "verde",
+  celeste: "celeste",
+  lilas: "lilás",
+};
 
 const SIZES: { level: SizeLevel; label: string; dot: number }[] = [
   { level: 0, label: "Fina", dot: 4 },
@@ -108,10 +112,10 @@ export function UndoRedo({
 }
 
 /**
- * The floating toolbar centered over the page (Caderno.html). Swatches show the color as it is
- * drawn in this theme (grafite is white on the dark page). Narrower screens fold the swatches into
- * "Cores"; phones also fold lasso, text and picture into "Mais ferramentas" (undo and redo go to
- * the bottom of the screen there).
+ * The floating toolbar centered over the page (Caderno.html), "Selecionar" first. Only the colors
+ * of the writing tool in use, as drawn in this theme (grafite is white on the dark page). Narrower
+ * screens fold the swatches into "Cores"; phones also fold text and picture into "Mais
+ * ferramentas" (undo and redo go to the bottom of the screen there).
  */
 export function EditorToolbar({ theme, canUndo, canRedo, onUndo, onRedo, onInsertImage }: EditorToolbarProps) {
   const tools = useTools();
@@ -145,10 +149,12 @@ export function EditorToolbar({ theme, canUndo, canRedo, onUndo, onRedo, onInser
   const ink = inkToolOf(tools);
   const level = tools.sizes[ink];
   const current = tools.colors[ink];
-  const currentSwatch = SWATCHES.find((s) => s.color === current) ?? SWATCHES[0];
-  const hex = (s: (typeof SWATCHES)[number]) => inkColor(s.color, s.marker ? "marca_texto" : "caneta", theme);
+  // Only the colors of the writing tool in use: a pen color never turns the pen into a highlighter.
+  const palette = colorsFor(ink);
+  const hex = (color: InkColor) => inkColor(color, ink, theme);
   const toggle = (which: Exclude<Menu, null>) => setMenu((open) => (open === which ? null : which));
   const erasing = tools.tool === "borracha";
+  const writing = tools.tool === ink;
   const moreTool = MORE_TOOLS.find((t) => t.tool === tools.tool);
 
   const toolButton = ({ tool, label, icon: Icon }: (typeof MAIN_TOOLS)[number], className?: string) => (
@@ -181,16 +187,16 @@ export function EditorToolbar({ theme, canUndo, canRedo, onUndo, onRedo, onInser
     </button>
   );
 
-  const swatch = (s: (typeof SWATCHES)[number]) => {
-    const on = !erasing && current === s.color;
+  const swatch = (color: InkColor) => {
+    const on = writing && current === color;
     return (
       <button
-        key={s.color}
+        key={color}
         type="button"
-        aria-label={`Cor ${s.label}`}
+        aria-label={`Cor ${COLOR_LABELS[color]}`}
         aria-pressed={on}
         onClick={() => {
-          pickColor(s.color);
+          pickColor(color);
           setMenu(null);
         }}
         className="flex size-11 shrink-0 items-center justify-center rounded-full"
@@ -201,7 +207,7 @@ export function EditorToolbar({ theme, canUndo, canRedo, onUndo, onRedo, onInser
             "size-[30px] rounded-full border-2 border-surface",
             on ? "shadow-[0_0_0_2px_var(--btn)]" : "shadow-[0_0_0_1px_var(--border-strong)]",
           )}
-          style={{ background: hex(s) }}
+          style={{ background: hex(color) }}
         />
       </button>
     );
@@ -246,10 +252,10 @@ export function EditorToolbar({ theme, canUndo, canRedo, onUndo, onRedo, onInser
 
         <span aria-hidden className="mx-0.5 h-7 w-px shrink-0 bg-line md:mx-1.5" />
 
-        <div className="hidden items-center gap-1.5 lg:flex">{SWATCHES.map(swatch)}</div>
+        <div className="hidden items-center gap-1.5 lg:flex">{palette.map(swatch)}</div>
         <button
           type="button"
-          aria-label={`Cores: ${currentSwatch.label}`}
+          aria-label={`Cores: ${COLOR_LABELS[current]}`}
           aria-expanded={menu === "cores"}
           onClick={() => toggle("cores")}
           className={cn(round, "lg:hidden")}
@@ -257,7 +263,7 @@ export function EditorToolbar({ theme, canUndo, canRedo, onUndo, onRedo, onInser
           <span
             aria-hidden
             className="size-[30px] rounded-full border-2 border-surface shadow-[0_0_0_2px_var(--btn)]"
-            style={{ background: hex(currentSwatch) }}
+            style={{ background: hex(current) }}
           />
         </button>
 
@@ -310,7 +316,7 @@ export function EditorToolbar({ theme, canUndo, canRedo, onUndo, onRedo, onInser
             {imageButton()}
           </>,
         )}
-      {menu === "cores" && popover("Cores", "group", SWATCHES.map(swatch))}
+      {menu === "cores" && popover("Cores", "group", palette.map(swatch))}
       {menu === "espessura" &&
         (erasing
           ? popover(

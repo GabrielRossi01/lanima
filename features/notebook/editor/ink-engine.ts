@@ -54,7 +54,7 @@ export interface EngineState {
   strokeCount: number;
   zoom: number;
   elements: PageElement[];
-  /** Selected by the lasso, with its box on screen (CSS px of the viewport). */
+  /** Selected (a tap or a loop with "Selecionar"), with its box on screen (CSS px of the viewport). */
   selection: { count: number; screen: { x: number; y: number; w: number; h: number }; elementIds: string[] } | null;
   /** The selection being dragged, in page units. */
   moving: { dx: number; dy: number } | null;
@@ -63,7 +63,7 @@ export interface EngineState {
 export type ToolChoice =
   | { tool: InkTool; color: InkColor; size: number }
   | { tool: "borracha"; mode: "traco" | "area"; radius: number; reach: number }
-  | { tool: "laco" }
+  | { tool: "selecionar" }
   | { tool: "texto" };
 
 export interface EngineOptions {
@@ -553,10 +553,22 @@ export class InkEngine {
       this.startErase(e, choice.mode, choice.radius, choice.reach, [x, y], screen);
       return;
     }
-    if (choice.tool === "laco") {
+    if (choice.tool === "selecionar") {
+      // Inside the selection: drag it. On a stroke, picture or text box: select it and drag it (a
+      // tap just selects). On empty paper: a loop that selects everything inside.
       const box = this.selection ? this.selectionBox(this.selection) : null;
       this.capture(e);
-      if (box && x >= box.x0 - 8 && x <= box.x1 + 8 && y >= box.y0 - 8 && y <= box.y1 + 8) {
+      const inside = box && x >= box.x0 - 8 && x <= box.x1 + 8 && y >= box.y0 - 8 && y <= box.y1 + 8;
+      const element = inside ? null : elementAt(this.doc.elements, x, y);
+      const stroke = inside || element ? null : strokeAt(this.doc.strokes, x, y, Math.max(6, TAP_SLOP / this.cam.z));
+      if (element || stroke) {
+        this.selection = {
+          strokes: new Set(stroke ? [stroke.id] : []),
+          elements: new Set(element ? [element.id] : []),
+        };
+        this.emit();
+      }
+      if (inside || element || stroke) {
         this.action = { kind: "move", id: e.pointerId, from: [x, y], dx: 0, dy: 0, screen };
       } else {
         this.selection = null;
@@ -722,8 +734,8 @@ export class InkEngine {
   }
 
   /**
-   * A tap selects what is under it, like in a design tool: a picture or a text box (and, with the
-   * lasso, also a stroke). A tap on nothing lets go of the selection.
+   * A tap selects what is under it, like in a design tool: a picture or a text box (and, with
+   * "Selecionar", also a stroke). A tap on nothing lets go of the selection.
    */
   private selectAt(sx: number, sy: number, strokes: boolean) {
     const [x, y] = toPage(this.cam, sx, sy);

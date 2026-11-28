@@ -237,19 +237,25 @@ test.describe("Caderno: escrever na página", () => {
   }) => {
     const { pageId, cdp } = await openPage(page, account);
     const toolbar = page.getByRole("toolbar", { name: "Ferramentas de escrita" });
-    await pickSwatch(page, "marca-texto rosa");
-    await expect(toolbar.getByRole("button", { name: "Marca-texto", exact: true })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    const pressed = (name: string) => toolbar.getByRole("button", { name, exact: true });
+
+    // Each writing tool shows its own colors, and picking one never changes the tool.
+    await pickSwatch(page, "vermelho");
+    await expect(pressed("Caneta")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Cor rosa", exact: true })).toHaveCount(0);
+    await pressed("Marca-texto").click();
+    await expect(page.getByRole("button", { name: "Cor vermelho", exact: true })).toHaveCount(0);
+    await pickSwatch(page, "rosa");
+    await expect(pressed("Marca-texto")).toHaveAttribute("aria-pressed", "true");
     await penStroke(cdp, await onPaper(page, 0.2, 0.3), await onPaper(page, 0.7, 0.3));
 
+    await pressed("Caneta").click();
     await pickSwatch(page, "azul cimento");
-    await expect(toolbar.getByRole("button", { name: "Caneta", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(pressed("Caneta")).toHaveAttribute("aria-pressed", "true");
     await toolbar.getByRole("button", { name: /Espessura do traço/ }).click();
     await page.getByRole("radio", { name: "Grossa" }).click();
     await expect(toolbar.getByRole("button", { name: "Espessura do traço: grossa" })).toBeVisible();
-    await toolbar.getByRole("button", { name: "Lápis", exact: true }).click();
+    await pressed("Lápis").click();
     await penStroke(cdp, await onPaper(page, 0.2, 0.4), await onPaper(page, 0.7, 0.4));
     await expect(strokes(page)).toHaveAccessibleName("Página 1: 2 traços");
     await expect
@@ -378,9 +384,15 @@ test.describe("Caderno: borracha, laço, texto e imagens", () => {
     await expect(strokes(page)).toHaveAccessibleName("Página 1: 1 traço");
   });
 
-  test("laço: seleciona, move e apaga; desfazer traz de volta", async ({ page, account }) => {
+  test("Selecionar: um laço no papel vazio seleciona, arrastar move, e apaga; desfazer traz de volta", async ({
+    page,
+    account,
+  }) => {
     const { pageId, cdp } = await openPage(page, account, { strokes: [lineStroke("a", 150), lineStroke("b", 400)] });
-    await chooseTool(page, "Laço: selecionar, mover e apagar");
+    // First on the toolbar.
+    const first = page.getByRole("toolbar", { name: "Ferramentas de escrita" }).getByRole("button").first();
+    await expect(first).toHaveAccessibleName("Selecionar");
+    await chooseTool(page, "Selecionar");
     const loop: Point[] = [
       [60, 100],
       [820, 100],
@@ -402,7 +414,17 @@ test.describe("Caderno: borracha, laço, texto e imagens", () => {
     expect(moved.points[0][1]).toBeLessThan(260);
     expect((await serverPage(pageId)).strokes.find((s) => s.id === "b")!.points[0][1]).toBe(400);
 
-    // One stroke selected: the button says what goes.
+    // Dragging a stroke that isn't selected selects it and moves it at once.
+    await penPath(cdp, [await pagePoint(page, 450, 400), await pagePoint(page, 450, 470)]);
+    await expect
+      .poll(async () => (await serverPage(pageId)).strokes.find((s) => s.id === "b")?.points[0][1] ?? 0, {
+        timeout: 15_000,
+      })
+      .toBeGreaterThan(460);
+    await expect(page.getByRole("button", { name: "Apagar traço" })).toBeVisible();
+
+    // A loop around "a" again; one stroke selected: the button says what goes.
+    await penPath(cdp, await Promise.all(loop.map(([x, y]) => pagePoint(page, x, y + 100))));
     await page.getByRole("button", { name: "Apagar traço" }).click();
     await expect(strokes(page)).toHaveAccessibleName("Página 1: 1 traço");
     await expect
@@ -508,8 +530,8 @@ test.describe("Caderno: borracha, laço, texto e imagens", () => {
     expect(stored.size_bytes).toBeLessThan(600_000);
     expect((await serverPage(pageId)).elements).toMatchObject([{ type: "imagem", imageId: stored.id }]);
 
-    // A tap on it with the lasso selects it; delete; leaving the page frees its place in the 250 MB.
-    await chooseTool(page, "Laço: selecionar, mover e apagar");
+    // A tap on it with "Selecionar" selects it; delete; leaving the page frees its place in the 250 MB.
+    await chooseTool(page, "Selecionar");
     const box = (await image.boundingBox())!;
     await penPath(cdp, [[box.x + box.width / 2, box.y + box.height / 2]]);
     await page.getByRole("button", { name: "Apagar imagem" }).click();
