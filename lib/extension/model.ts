@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isIsoDate } from "@/lib/dates/calendar";
+import { daysBetween, isIsoDate, type IsoDate } from "@/lib/dates/calendar";
 import type { Database } from "@/lib/supabase/database.types";
 
 /**
@@ -14,6 +14,41 @@ export type TaskRow = Tables["extension_tasks"]["Row"];
 export type HoursRow = Tables["extension_hours"]["Row"];
 export type EventRow = Tables["extension_events"]["Row"];
 export type PhotoRow = Tables["extension_photos"]["Row"];
+
+// ---------------------------------------------------------------------------------------------
+// Projects
+// ---------------------------------------------------------------------------------------------
+
+/** Projects in use first (newest first), then the archived ones. */
+export function sortProjects<T extends Pick<ProjectRow, "archived_at" | "created_at">>(projects: readonly T[]): T[] {
+  return [...projects].sort(
+    (a, b) =>
+      Number(a.archived_at !== null) - Number(b.archived_at !== null) || b.created_at.localeCompare(a.created_at),
+  );
+}
+
+/** The project the screen opens: the one she chose last on this device, else the newest in use. */
+export function pickProject<T extends Pick<ProjectRow, "id" | "archived_at" | "created_at">>(
+  projects: readonly T[],
+  chosenId: string | null,
+): T | null {
+  return projects.find((p) => p.id === chosenId) ?? sortProjects(projects)[0] ?? null;
+}
+
+const MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/** "28 nov" */
+export function shortDay(day: IsoDate): string {
+  const [, m, d] = day.split("-").map(Number);
+  return `${d} ${MONTHS_SHORT[m - 1]}`;
+}
+
+/** The date on a card: "Hoje", "Amanhã", "Ontem" or "28 nov"; late when it passed and isn't done. */
+export function dueLabel(due: IsoDate, today: IsoDate, done: boolean): { text: string; late: boolean } {
+  const n = daysBetween(today, due);
+  const text = n === 0 ? "Hoje" : n === 1 ? "Amanhã" : n === -1 ? "Ontem" : shortDay(due);
+  return { text, late: n < 0 && !done };
+}
 
 // ---------------------------------------------------------------------------------------------
 // Board

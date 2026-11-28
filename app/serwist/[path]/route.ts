@@ -26,6 +26,8 @@ export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } =
     // The notebook works offline (section 6): its list and the page screen (?pagina=, app/sw.ts).
     { url: "/caderno", revision },
     { url: "/caderno/editar", revision },
+    // The extension project reads offline, and hours are registered in the field (section 7.8).
+    { url: "/extensao", revision },
   ],
   // Serwist's default glob, plus self-hosted fonts (.woff2) so they work offline from the first launch.
   globPatterns: [".next/static/**/*.{js,css,html,ico,png,svg,webp,json,webmanifest,woff2}", "public/**/*"],

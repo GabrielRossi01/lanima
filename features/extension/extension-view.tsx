@@ -1,0 +1,390 @@
+"use client";
+
+import {
+  Archive,
+  ArchiveRestore,
+  BriefcaseBusiness,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  FileText,
+  Images,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
+import { Sheet } from "@/components/ui/sheet";
+import { TabList, TabPanel, Tabs } from "@/components/ui/tabs";
+import { toast } from "@/components/ui/toast";
+import { cn } from "@/lib/cn";
+import { todayIn, type IsoDate } from "@/lib/dates/calendar";
+import {
+  pickProject,
+  shortDay,
+  sortProjects,
+  type ProjectRow,
+  type TaskRow,
+  type TaskStatus,
+} from "@/lib/extension/model";
+import { useNow } from "@/lib/hooks/use-now";
+import { useOnline } from "@/lib/hooks/use-online";
+import { errorTag, friendlyError } from "@/lib/supabase/errors";
+import { HoursCard, NextMeetingCard } from "./aside";
+import { Board } from "./board";
+import { chooseProject, loadChosenProject, useChosenProject } from "./prefs";
+import { ProjectFormSheet } from "./project-form-sheet";
+import { useArchiveProject, useDeleteProject, useEvents, useHours, useProjects, useTasks } from "./queries";
+import { TaskSheet } from "./task-sheet";
+
+const TABS = [
+  { value: "quadro", label: "Quadro" },
+  { value: "galeria", label: "Galeria" },
+  { value: "cronograma", label: "Cronograma" },
+  { value: "documentos", label: "Documentos" },
+] as const;
+
+type TaskEditing = { task: TaskRow | null; status: TaskStatus } | null;
+
+/** Projeto de extensão (Extensao.html): header, tabs, the board and its side column. */
+export function ExtensionView() {
+  const now = useNow();
+  const online = useOnline();
+  const projects = useProjects();
+  const tasks = useTasks();
+  const hours = useHours();
+  const events = useEvents();
+  const chosen = useChosenProject((s) => s.id);
+  const [tab, setTab] = useState<string>("quadro");
+  const [creating, setCreating] = useState(false);
+  const [editingProject, setEditingProject] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [taskEditing, setTaskEditing] = useState<TaskEditing>(null);
+  const archive = useArchiveProject();
+  const remove = useDeleteProject();
+
+  useEffect(() => {
+    loadChosenProject();
+  }, []);
+
+  const today = now ? todayIn(now) : null;
+  const failed = projects.error ?? tasks.error ?? hours.error ?? events.error;
+  const ready = projects.data && tasks.data && hours.data && events.data && today && now;
+
+  if (!ready) {
+    return failed ? (
+      <Card>
+        <p className="type-body m-0">Não foi possível carregar o projeto de extensão.</p>
+        <p className="type-caption m-0 text-fg-2">extensão: {errorTag(failed)}</p>
+      </Card>
+    ) : (
+      <div aria-busy className="flex flex-col gap-5">
+        <div className="h-20 animate-pulse rounded-card bg-surface-alt motion-reduce:animate-none" />
+        <div className="h-96 animate-pulse rounded-card bg-surface-alt motion-reduce:animate-none" />
+      </div>
+    );
+  }
+
+  const project = pickProject(projects.data!, chosen);
+  const formSheet = (
+    <ProjectFormSheet
+      open={creating || editingProject}
+      onClose={() => {
+        setCreating(false);
+        setEditingProject(false);
+      }}
+      today={today!}
+      project={editingProject ? project : null}
+      onSaved={(saved) => chooseProject(saved.id)}
+    />
+  );
+
+  if (!project) {
+    return (
+      <>
+        <EmptyState
+          icon={BriefcaseBusiness}
+          title="Seu projeto de extensão"
+          description="Organize as tarefas, as horas, as fotos e os encontros do projeto num lugar só, até a entrega do relatório."
+          action={
+            <div className="flex flex-col items-center gap-2">
+              <Button icon={Plus} onClick={() => setCreating(true)} disabled={!online}>
+                Criar projeto
+              </Button>
+              {!online && <p className="type-caption m-0 text-fg-2">Para criar um projeto, conecte-se à internet.</p>}
+            </div>
+          }
+        />
+        {formSheet}
+      </>
+    );
+  }
+
+  const own = (rows: readonly { project_id: string }[]) => rows.filter((r) => r.project_id === project.id);
+  const projectTasks = own(tasks.data!) as TaskRow[];
+  const subtitle = [
+    project.advisor && `Orientação: ${project.advisor}`,
+    project.due_date && `entrega final em ${shortDay(project.due_date)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <>
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-1">
+            <h1 className="type-page-title m-0 wrap-break-word">{project.name}</h1>
+            <IconButton
+              icon={ChevronDown}
+              label="Trocar de projeto"
+              variant="ghost"
+              onClick={() => setSwitching(true)}
+            />
+          </div>
+          {subtitle && (
+            <p className="type-body mt-1 mb-0 text-fg-2">{subtitle.charAt(0).toUpperCase() + subtitle.slice(1)}</p>
+          )}
+          {project.archived_at && <p className="type-caption m-0 font-semibold text-warning-text">Arquivado</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {tab === "quadro" && (
+            <Button icon={Plus} onClick={() => setTaskEditing({ task: null, status: "a_fazer" })} disabled={!online}>
+              Nova tarefa
+            </Button>
+          )}
+          <IconButton icon={MoreHorizontal} label="Mais ações do projeto" onClick={() => setMenuOpen(true)} />
+        </div>
+      </header>
+
+      <Tabs value={tab} onChange={setTab}>
+        <TabList label="Seções do projeto" tabs={TABS} className="mb-5" />
+
+        <TabPanel value="quadro">
+          {/* The side column only beside the board from 1280 px: on a Galaxy Tab lying down (1024) the
+              board needs the width, and the summary goes under it, its two cards side by side. */}
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_260px]">
+            <div className="flex min-w-0 flex-col gap-3">
+              {!online && (
+                <p role="status" className="type-caption m-0 text-fg-2">
+                  Sem internet: o quadro fica só para leitura até a conexão voltar.
+                </p>
+              )}
+              <Board
+                tasks={projectTasks}
+                today={today!}
+                onOpen={(task) => setTaskEditing({ task, status: task.status as TaskStatus })}
+                onAdd={(status) => setTaskEditing({ task: null, status })}
+              />
+            </div>
+            <aside
+              aria-label="Resumo do projeto"
+              className="grid min-w-0 grid-cols-1 content-start gap-4 md:grid-cols-2 xl:grid-cols-1"
+            >
+              <HoursCard project={project} hours={own(hours.data!) as typeof hours.data} />
+              <NextMeetingCard events={own(events.data!) as typeof events.data} now={now!} />
+            </aside>
+          </div>
+        </TabPanel>
+        <TabPanel value="galeria">
+          <EmptyState icon={Images} title="Galeria" description="As fotos do projeto chegam no próximo passo." />
+        </TabPanel>
+        <TabPanel value="cronograma">
+          <EmptyState icon={CalendarDays} title="Cronograma" description="Os encontros chegam no próximo passo." />
+        </TabPanel>
+        <TabPanel value="documentos">
+          <EmptyState icon={FileText} title="Documentos" description="Os documentos chegam no próximo passo." />
+        </TabPanel>
+      </Tabs>
+
+      <TaskSheet
+        open={taskEditing !== null}
+        onClose={() => setTaskEditing(null)}
+        projectId={project.id}
+        today={today!}
+        task={taskEditing?.task}
+        status={taskEditing?.status}
+      />
+
+      <ProjectSwitcher
+        open={switching}
+        onClose={() => setSwitching(false)}
+        projects={projects.data!}
+        current={project.id}
+        onNew={() => {
+          setSwitching(false);
+          setCreating(true);
+        }}
+        online={online}
+      />
+
+      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Ações do projeto" size="s">
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          <MenuItem
+            icon={Pencil}
+            label="Editar projeto"
+            disabled={!online}
+            onClick={() => {
+              setMenuOpen(false);
+              setEditingProject(true);
+            }}
+          />
+          <MenuItem
+            icon={project.archived_at ? ArchiveRestore : Archive}
+            label={project.archived_at ? "Reativar projeto" : "Arquivar projeto"}
+            disabled={!online}
+            onClick={() => {
+              setMenuOpen(false);
+              const archived = !project.archived_at;
+              archive.mutate(
+                { id: project.id, archived },
+                {
+                  onSuccess: () =>
+                    toast({ title: archived ? "Projeto arquivado" : "Projeto reativado", tone: "success" }),
+                  onError: (error) =>
+                    toast({ title: "Não foi possível salvar", description: friendlyError(error), tone: "danger" }),
+                },
+              );
+            }}
+          />
+          <MenuItem
+            icon={Trash2}
+            label="Excluir projeto"
+            danger
+            disabled={!online}
+            onClick={() => {
+              setMenuOpen(false);
+              setDeleting(true);
+            }}
+          />
+        </ul>
+        {!online && <p className="type-caption mt-3 mb-0 text-fg-2">Para mudar o projeto, conecte-se à internet.</p>}
+      </Sheet>
+
+      <ConfirmDialog
+        open={deleting}
+        title="Excluir o projeto?"
+        description={
+          <>
+            “{project.name}” sai do Lanima com as tarefas, as horas, os encontros e as fotos. Os documentos continuam em
+            Arquivos.
+          </>
+        }
+        confirmLabel="Excluir projeto"
+        danger
+        busy={remove.isPending}
+        onClose={() => setDeleting(false)}
+        onConfirm={() =>
+          remove.mutate(project.id, {
+            onSuccess: () => {
+              setDeleting(false);
+              chooseProject(null);
+              toast({ title: "Projeto excluído", description: project.name });
+            },
+            onError: (error) =>
+              toast({ title: "Não foi possível excluir", description: friendlyError(error), tone: "danger" }),
+          })
+        }
+      />
+
+      {formSheet}
+    </>
+  );
+}
+
+function MenuItem({
+  icon: Icon,
+  label,
+  onClick,
+  danger = false,
+  disabled = false,
+}: {
+  icon: typeof Pencil;
+  label: string;
+  onClick: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        className={cn(
+          "flex min-h-12 w-full items-center gap-3 rounded-md px-3 text-left text-sm font-semibold hover:bg-surface-alt disabled:opacity-50",
+          danger ? "text-danger-text" : "text-fg",
+        )}
+      >
+        <Icon aria-hidden size={20} strokeWidth={1.75} />
+        {label}
+      </button>
+    </li>
+  );
+}
+
+function ProjectSwitcher({
+  open,
+  onClose,
+  projects,
+  current,
+  onNew,
+  online,
+}: {
+  open: boolean;
+  onClose: () => void;
+  projects: readonly ProjectRow[];
+  current: string;
+  onNew: () => void;
+  online: boolean;
+}) {
+  return (
+    <Sheet open={open} onClose={onClose} title="Seus projetos" size="s">
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        {sortProjects(projects).map((p) => {
+          const selected = p.id === current;
+          return (
+            <li key={p.id}>
+              <button
+                type="button"
+                aria-current={selected ? "true" : undefined}
+                onClick={() => {
+                  chooseProject(p.id);
+                  onClose();
+                }}
+                className={cn(
+                  "flex min-h-14 w-full items-center gap-3 rounded-md px-3 py-2 text-left hover:bg-surface-alt",
+                  selected && "bg-active",
+                )}
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-sm font-semibold wrap-break-word text-fg">{p.name}</span>
+                  <span className="text-xs text-fg-2">{projectCaption(p)}</span>
+                </span>
+                {selected && <Check aria-hidden size={18} strokeWidth={2} className="shrink-0 text-accent" />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-3 border-t border-line pt-3">
+        <Button variant="secondary" icon={Plus} onClick={onNew} disabled={!online}>
+          Novo projeto
+        </Button>
+      </div>
+    </Sheet>
+  );
+}
+
+function projectCaption(project: ProjectRow): string {
+  if (project.archived_at) return "Arquivado";
+  return project.due_date ? `Entrega em ${shortDay(project.due_date as IsoDate)}` : "Sem data de entrega";
+}

@@ -1,0 +1,257 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { useAuth } from "@/features/auth/auth-provider";
+import type { EventRow, HoursRow, ProjectForm, ProjectRow, TaskForm, TaskRow, TaskStatus } from "@/lib/extension/model";
+import { getSupabase } from "@/lib/supabase/client";
+import { DataError } from "@/lib/supabase/errors";
+
+/**
+ * The extension project's data. Small tables, loaded whole and kept in the persisted cache, so the
+ * screen opens offline (section 6). The keys carry the user id second (auth-provider drops the
+ * others on sign-out).
+ */
+
+export const projectsKey = (userId: string | undefined) => ["extension-projects", userId] as const;
+export const tasksKey = (userId: string | undefined) => ["extension-tasks", userId] as const;
+export const hoursKey = (userId: string | undefined) => ["extension-hours", userId] as const;
+export const eventsKey = (userId: string | undefined) => ["extension-events", userId] as const;
+
+function check<T>(result: {
+  data: T | null;
+  error: { message: string; code?: string } | null;
+  status: number;
+}): NonNullable<T> {
+  if (result.error) throw new DataError(result.error.message, { status: result.status, code: result.error.code });
+  return result.data as NonNullable<T>;
+}
+
+function useUserId() {
+  return useAuth().user?.id;
+}
+
+function requireUser(userId: string | undefined): string {
+  if (!userId) throw new Error("Entre na sua conta para salvar.");
+  return userId;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reads
+// ---------------------------------------------------------------------------------------------
+
+export function useProjects() {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: projectsKey(userId),
+    enabled: Boolean(userId),
+    queryFn: async () => check(await getSupabase().from("extension_projects").select("*").order("created_at")),
+  });
+}
+
+export function useTasks() {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: tasksKey(userId),
+    enabled: Boolean(userId),
+    queryFn: async () => check(await getSupabase().from("extension_tasks").select("*")),
+  });
+}
+
+export function useHours() {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: hoursKey(userId),
+    enabled: Boolean(userId),
+    queryFn: async (): Promise<HoursRow[]> =>
+      check(await getSupabase().from("extension_hours").select("*").order("worked_on", { ascending: false })),
+  });
+}
+
+export function useEvents() {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: eventsKey(userId),
+    enabled: Boolean(userId),
+    queryFn: async (): Promise<EventRow[]> =>
+      check(await getSupabase().from("extension_events").select("*").order("starts_at")),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Optimistic helper: write the cache first, roll back if the server refuses, then refetch.
+// ---------------------------------------------------------------------------------------------
+
+function useOptimistic<TVars, TItem>(
+  key: QueryKey,
+  apply: (list: TItem[], vars: TVars) => TItem[],
+  mutationFn: (vars: TVars) => Promise<unknown>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onMutate: async (vars: TVars) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<TItem[]>(key);
+      if (previous) queryClient.setQueryData<TItem[]>(key, apply(previous, vars));
+      return { previous };
+    },
+    onError: (_error, _vars, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Projects
+// ---------------------------------------------------------------------------------------------
+
+/** Creates (without id) or updates a project; returns it. */
+export function useSaveProject() {
+  const userId = useUserId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, form }: { id?: string; form: ProjectForm }): Promise<ProjectRow> => {
+      requireUser(userId);
+      const row = {
+        name: form.name,
+        advisor: form.advisor || null,
+        due_date: form.due_date || null,
+        required_hours: form.required_hours,
+      };
+      const table = getSupabase().from("extension_projects");
+      return id
+        ? check(await table.update(row).eq("id", id).select().single())
+        : check(await table.insert(row).select().single());
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectsKey(userId) }),
+  });
+}
+
+export function useArchiveProject() {
+  const userId = useUserId();
+  return useOptimistic<{ id: string; archived: boolean }, ProjectRow>(
+    projectsKey(userId),
+    (list, { id, archived }) =>
+      list.map((p) => (p.id === id ? { ...p, archived_at: archived ? new Date().toISOString() : null } : p)),
+    async ({ id, archived }) =>
+      check(
+        await getSupabase()
+          .from("extension_projects")
+          .update({ archived_at: archived ? new Date().toISOString() : null })
+          .eq("id", id),
+      ),
+  );
+}
+
+/** Deletes a project with its board, hours, schedule and photos; its documents stay in Arquivos. */
+export function useDeleteProject() {
+  const userId = useUserId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => check(await getSupabase().from("extension_projects").delete().eq("id", id)),
+    onSuccess: () =>
+      Promise.all(
+        [projectsKey(userId), tasksKey(userId), hoursKey(userId), eventsKey(userId), ["files", userId]].map(
+          (queryKey) => queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Board
+// ---------------------------------------------------------------------------------------------
+
+function taskRow(form: TaskForm) {
+  const label = form.label.trim();
+  return {
+    title: form.title,
+    notes: form.notes.trim() || null,
+    status: form.status,
+    label: label || null,
+    label_color: label ? form.label_color : null,
+    due_date: form.due_date || null,
+  };
+}
+
+/** A new card goes to the end of its column. */
+export function useCreateTask() {
+  const userId = useUserId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ projectId, form }: { projectId: string; form: TaskForm }) => {
+      requireUser(userId);
+      const column = (queryClient.getQueryData<TaskRow[]>(tasksKey(userId)) ?? []).filter(
+        (t) => t.project_id === projectId && t.status === form.status,
+      );
+      const position = Math.max(0, ...column.map((t) => t.position)) + 1;
+      return check(
+        await getSupabase()
+          .from("extension_tasks")
+          .insert({ ...taskRow(form), project_id: projectId, position })
+          .select()
+          .single(),
+      );
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: tasksKey(userId) }),
+  });
+}
+
+/** Saves a card; moved to another column here, it goes to the end of that column. */
+export function useUpdateTask() {
+  const userId = useUserId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, form }: { id: string; form: TaskForm }) => {
+      const tasks = queryClient.getQueryData<TaskRow[]>(tasksKey(userId)) ?? [];
+      const current = tasks.find((t) => t.id === id);
+      const moved = current && current.status !== form.status;
+      const position = moved
+        ? Math.max(
+            0,
+            ...tasks
+              .filter((t) => t.project_id === current.project_id && t.status === form.status)
+              .map((t) => t.position),
+          ) + 1
+        : undefined;
+      return check(
+        await getSupabase()
+          .from("extension_tasks")
+          .update({ ...taskRow(form), ...(position === undefined ? {} : { position }) })
+          .eq("id", id),
+      );
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: tasksKey(userId) }),
+  });
+}
+
+/** Drag and drop: the card's column and its place there (only this row is written). */
+export function useMoveTask() {
+  const userId = useUserId();
+  return useOptimistic<{ id: string; status: TaskStatus; position: number }, TaskRow>(
+    tasksKey(userId),
+    (list, { id, status, position }) =>
+      list.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              status,
+              position,
+              done_at: status === "feito" ? (t.status === "feito" ? t.done_at : new Date().toISOString()) : null,
+            }
+          : t,
+      ),
+    async ({ id, status, position }) =>
+      check(await getSupabase().from("extension_tasks").update({ status, position }).eq("id", id)),
+  );
+}
+
+export function useDeleteTask() {
+  const userId = useUserId();
+  return useOptimistic<string, TaskRow>(
+    tasksKey(userId),
+    (list, id) => list.filter((t) => t.id !== id),
+    async (id) => check(await getSupabase().from("extension_tasks").delete().eq("id", id)),
+  );
+}

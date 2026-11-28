@@ -1,13 +1,45 @@
 import { describe, expect, it } from "vitest";
 import {
   boardColumns,
+  dueLabel,
   eventFormSchema,
   formatMinutes,
   hoursFormSchema,
   hoursProgress,
   nextEvent,
+  pickProject,
   projectFormSchema,
 } from "@/lib/extension/model";
+
+describe("projeto de extensão: qual projeto abre", () => {
+  const p = (id: string, created_at: string, archived_at: string | null = null) => ({ id, created_at, archived_at });
+  const projects = [
+    p("velho", "2026-03-01T00:00:00Z"),
+    p("novo", "2026-08-01T00:00:00Z"),
+    p("arq", "2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z"),
+  ];
+
+  it("o escolhido neste aparelho, mesmo arquivado", () => {
+    expect(pickProject(projects, "velho")?.id).toBe("velho");
+    expect(pickProject(projects, "arq")?.id).toBe("arq");
+  });
+
+  it("sem escolha (ou excluído), o mais novo em uso; nenhum, nada", () => {
+    expect(pickProject(projects, null)?.id).toBe("novo");
+    expect(pickProject(projects, "sumiu")?.id).toBe("novo");
+    expect(pickProject([], null)).toBeNull();
+  });
+});
+
+describe("projeto de extensão: data do card", () => {
+  it("hoje, amanhã, ontem, ou o dia; atrasada só se não está feita", () => {
+    expect(dueLabel("2026-11-28", "2026-11-28", false)).toEqual({ text: "Hoje", late: false });
+    expect(dueLabel("2026-11-29", "2026-11-28", false)).toEqual({ text: "Amanhã", late: false });
+    expect(dueLabel("2026-11-27", "2026-11-28", false)).toEqual({ text: "Ontem", late: true });
+    expect(dueLabel("2026-11-27", "2026-11-28", true)).toEqual({ text: "Ontem", late: false });
+    expect(dueLabel("2026-12-02", "2026-11-28", false)).toEqual({ text: "2 dez", late: false });
+  });
+});
 
 describe("projeto de extensão: horas", () => {
   it("escreve a duração como na tela", () => {
