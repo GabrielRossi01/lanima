@@ -290,9 +290,258 @@ export type Database = {
           },
         ];
       };
+      extension_events: {
+        Row: {
+          created_at: string;
+          ends_at: string | null;
+          id: string;
+          kind: string;
+          notes: string | null;
+          place: string | null;
+          project_id: string;
+          starts_at: string;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          ends_at?: string | null;
+          id?: string;
+          kind?: string;
+          notes?: string | null;
+          place?: string | null;
+          project_id: string;
+          starts_at: string;
+          title: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          ends_at?: string | null;
+          id?: string;
+          kind?: string;
+          notes?: string | null;
+          place?: string | null;
+          project_id?: string;
+          starts_at?: string;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "extension_events_project_id_user_id_fkey";
+            columns: ["project_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "extension_projects";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      extension_hours: {
+        Row: {
+          activity: string;
+          created_at: string;
+          id: string;
+          minutes: number;
+          project_id: string;
+          task_id: string | null;
+          updated_at: string;
+          user_id: string;
+          worked_on: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          activity: string;
+          created_at?: string;
+          id?: string;
+          minutes: number;
+          project_id: string;
+          task_id?: string | null;
+          updated_at?: string;
+          user_id?: string;
+          worked_on: string;
+        };
+        Update: {
+          activity?: string;
+          created_at?: string;
+          id?: string;
+          minutes?: number;
+          project_id?: string;
+          task_id?: string | null;
+          updated_at?: string;
+          user_id?: string;
+          worked_on?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "extension_hours_project_id_user_id_fkey";
+            columns: ["project_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "extension_projects";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "extension_hours_task_id_user_id_fkey";
+            columns: ["task_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "extension_tasks";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      extension_photos: {
+        Row: {
+          caption: string | null;
+          created_at: string;
+          id: string;
+          mime_type: string;
+          project_id: string;
+          size_bytes: number;
+          storage_path: string;
+          taken_at: string;
+          updated_at: string;
+          uploaded_at: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          caption?: string | null;
+          created_at?: string;
+          id?: string;
+          mime_type: string;
+          project_id: string;
+          size_bytes: number;
+          storage_path: string;
+          taken_at?: string;
+          updated_at?: string;
+          uploaded_at?: string | null;
+          user_id?: string;
+        };
+        Update: {
+          caption?: string | null;
+          created_at?: string;
+          id?: string;
+          mime_type?: string;
+          project_id?: string;
+          size_bytes?: number;
+          storage_path?: string;
+          taken_at?: string;
+          updated_at?: string;
+          uploaded_at?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "extension_photos_project_id_user_id_fkey";
+            columns: ["project_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "extension_projects";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      extension_projects: {
+        Row: {
+          advisor: string | null;
+          archived_at: string | null;
+          created_at: string;
+          due_date: string | null;
+          id: string;
+          name: string;
+          required_hours: number;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          advisor?: string | null;
+          archived_at?: string | null;
+          created_at?: string;
+          due_date?: string | null;
+          id?: string;
+          name: string;
+          required_hours?: number;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          advisor?: string | null;
+          archived_at?: string | null;
+          created_at?: string;
+          due_date?: string | null;
+          id?: string;
+          name?: string;
+          required_hours?: number;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      extension_tasks: {
+        Row: {
+          created_at: string;
+          done_at: string | null;
+          due_date: string | null;
+          id: string;
+          label: string | null;
+          label_color: string | null;
+          notes: string | null;
+          position: number;
+          project_id: string;
+          status: string;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          done_at?: string | null;
+          due_date?: string | null;
+          id?: string;
+          label?: string | null;
+          label_color?: string | null;
+          notes?: string | null;
+          position?: number;
+          project_id: string;
+          status?: string;
+          title: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          done_at?: string | null;
+          due_date?: string | null;
+          id?: string;
+          label?: string | null;
+          label_color?: string | null;
+          notes?: string | null;
+          position?: number;
+          project_id?: string;
+          status?: string;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "extension_tasks_project_id_user_id_fkey";
+            columns: ["project_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "extension_projects";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
       files: {
         Row: {
           created_at: string;
+          extension_project_id: string | null;
           id: string;
           kind: string;
           mime_type: string;
@@ -308,6 +557,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           created_at?: string;
+          extension_project_id?: string | null;
           id?: string;
           kind: string;
           mime_type: string;
@@ -322,6 +572,7 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          extension_project_id?: string | null;
           id?: string;
           kind?: string;
           mime_type?: string;
@@ -335,6 +586,13 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "files_extension_project_fkey";
+            columns: ["extension_project_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "extension_projects";
+            referencedColumns: ["id", "user_id"];
+          },
           {
             foreignKeyName: "files_subject_id_user_id_fkey";
             columns: ["subject_id", "user_id"];

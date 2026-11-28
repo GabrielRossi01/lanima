@@ -1,0 +1,183 @@
+import { z } from "zod";
+import { isIsoDate } from "@/lib/dates/calendar";
+import type { Database } from "@/lib/supabase/database.types";
+
+/**
+ * The extension project (section 7.8): one account's project with a board, hours, a schedule,
+ * photos and documents. The rules here mirror the database's (supabase/migrations/
+ * 20261128000001_extension.sql), so a form says what's wrong before anything is sent.
+ */
+
+type Tables = Database["public"]["Tables"];
+export type ProjectRow = Tables["extension_projects"]["Row"];
+export type TaskRow = Tables["extension_tasks"]["Row"];
+export type HoursRow = Tables["extension_hours"]["Row"];
+export type EventRow = Tables["extension_events"]["Row"];
+export type PhotoRow = Tables["extension_photos"]["Row"];
+
+// ---------------------------------------------------------------------------------------------
+// Board
+// ---------------------------------------------------------------------------------------------
+
+export const TASK_STATUSES = ["a_fazer", "fazendo", "feito"] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
+  a_fazer: "A fazer",
+  fazendo: "Fazendo",
+  feito: "Feito",
+};
+
+/** The label colors: the five pastels of the board (Extensao.html). */
+export const LABEL_COLORS = ["amarelo", "rosa", "verde", "celeste", "lilas"] as const;
+export type LabelColor = (typeof LABEL_COLORS)[number];
+
+/** Offered when she types a label; any other name works too. */
+export const LABEL_SUGGESTIONS: { label: string; color: LabelColor }[] = [
+  { label: "Material", color: "celeste" },
+  { label: "Logística", color: "amarelo" },
+  { label: "Ética", color: "lilas" },
+  { label: "Campo", color: "verde" },
+  { label: "Dados", color: "rosa" },
+  { label: "Entrega", color: "lilas" },
+];
+
+/** The cards of each column, in their order. */
+export function boardColumns<T extends Pick<TaskRow, "status" | "position" | "created_at">>(
+  tasks: readonly T[],
+): Record<TaskStatus, T[]> {
+  const columns: Record<TaskStatus, T[]> = { a_fazer: [], fazendo: [], feito: [] };
+  for (const task of tasks) {
+    const status = (TASK_STATUSES as readonly string[]).includes(task.status) ? (task.status as TaskStatus) : "a_fazer";
+    columns[status].push(task);
+  }
+  for (const status of TASK_STATUSES) {
+    columns[status].sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at));
+  }
+  return columns;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Schedule
+// ---------------------------------------------------------------------------------------------
+
+export const EVENT_KINDS = ["reuniao", "visita", "acao", "entrega"] as const;
+export type EventKind = (typeof EVENT_KINDS)[number];
+
+export const EVENT_KIND_LABEL: Record<EventKind, string> = {
+  reuniao: "Reunião",
+  visita: "Visita",
+  acao: "Ação",
+  entrega: "Entrega",
+};
+
+export const EVENT_KIND_COLOR: Record<EventKind, LabelColor> = {
+  reuniao: "celeste",
+  visita: "amarelo",
+  acao: "verde",
+  entrega: "lilas",
+};
+
+/** The next event that hasn't ended (an event without end lasts until its start). */
+export function nextEvent<T extends Pick<EventRow, "starts_at" | "ends_at">>(
+  events: readonly T[],
+  now: Date,
+): T | null {
+  const time = now.getTime();
+  let best: T | null = null;
+  for (const event of events) {
+    const end = Date.parse(event.ends_at ?? event.starts_at);
+    if (end < time) continue;
+    if (!best || Date.parse(event.starts_at) < Date.parse(best.starts_at)) best = event;
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hours
+// ---------------------------------------------------------------------------------------------
+
+/** "3h30", "1h", "45 min". */
+export function formatMinutes(minutes: number): string {
+  const total = Math.max(0, Math.round(minutes));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, "0")}`;
+}
+
+/** "32h de 60h": whole hours done (rounded down), and the bar's share. */
+export function hoursProgress(minutes: number, requiredHours: number) {
+  const done = Math.floor(Math.max(0, minutes) / 60);
+  const percent = requiredHours > 0 ? Math.min(100, Math.round((minutes / (requiredHours * 60)) * 100)) : 0;
+  return { done, required: requiredHours, percent, complete: minutes >= requiredHours * 60 };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Forms
+// ---------------------------------------------------------------------------------------------
+
+const optionalDate = z.union([z.literal(""), z.string().refine(isIsoDate, { error: "Escolha uma data válida." })]);
+
+export const projectFormSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: "Dê um nome para o projeto." })
+    .max(200, { error: "Use até 200 caracteres." }),
+  advisor: z.string().trim().max(120, { error: "Use até 120 caracteres." }),
+  due_date: optionalDate,
+  required_hours: z
+    .number({ error: "Quantas horas o projeto exige?" })
+    .int({ error: "Use horas inteiras." })
+    .min(1, { error: "Pelo menos 1 hora." })
+    .max(2000, { error: "No máximo 2.000 horas." }),
+});
+export type ProjectForm = z.infer<typeof projectFormSchema>;
+
+export const taskFormSchema = z.object({
+  title: z.string().trim().min(1, { error: "Escreva a tarefa." }).max(300, { error: "Use até 300 caracteres." }),
+  notes: z.string().max(2000, { error: "Use até 2.000 caracteres." }),
+  status: z.enum(TASK_STATUSES),
+  label: z.string().trim().max(40, { error: "Use até 40 caracteres." }),
+  label_color: z.enum(LABEL_COLORS),
+  due_date: optionalDate,
+});
+export type TaskForm = z.infer<typeof taskFormSchema>;
+
+export const hoursFormSchema = z
+  .object({
+    worked_on: z.string().refine(isIsoDate, { error: "Escolha a data." }),
+    hours: z.number().int().min(0, { error: "Use 0 ou mais." }).max(24, { error: "No máximo 24 horas." }),
+    minutes: z.number().int().min(0, { error: "Use 0 ou mais." }).max(59, { error: "Use até 59 minutos." }),
+    activity: z
+      .string()
+      .trim()
+      .min(1, { error: "Conte o que foi feito." })
+      .max(300, { error: "Use até 300 caracteres." }),
+    task_id: z.uuid().nullable(),
+  })
+  .refine((v) => v.hours * 60 + v.minutes >= 1, { error: "Registre pelo menos 1 minuto.", path: ["minutes"] })
+  .refine((v) => v.hours * 60 + v.minutes <= 1440, { error: "No máximo 24 horas por registro.", path: ["hours"] });
+export type HoursForm = z.infer<typeof hoursFormSchema>;
+
+export const eventFormSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1, { error: "Dê um nome para o encontro." })
+      .max(200, { error: "Use até 200 caracteres." }),
+    kind: z.enum(EVENT_KINDS),
+    starts_at: z.iso.datetime({ offset: true, error: "Escolha a data e a hora." }),
+    ends_at: z.iso.datetime({ offset: true }).nullable(),
+    place: z.string().trim().max(200, { error: "Use até 200 caracteres." }),
+    notes: z.string().max(2000, { error: "Use até 2.000 caracteres." }),
+  })
+  .refine((v) => v.ends_at === null || Date.parse(v.ends_at) >= Date.parse(v.starts_at), {
+    error: "O fim vem depois do começo.",
+    path: ["ends_at"],
+  });
+export type EventForm = z.infer<typeof eventFormSchema>;
+
+export const captionSchema = z.string().trim().max(300, { error: "Use até 300 caracteres." });
