@@ -10,8 +10,11 @@ import { pdfFileName } from "@/lib/study/file-name";
  * offline once the fonts were downloaded), downloaded or shared.
  */
 
-/** pdf-lib embeds PNG and JPEG: a WebP picture (how the notebook keeps them) is turned into JPEG. */
-async function forPdf(blob: Blob): Promise<NotebookPdfImage | null> {
+/**
+ * pdf-lib embeds PNG and JPEG: a WebP picture (how the notebook and the gallery keep them) is
+ * turned into JPEG.
+ */
+export async function forPdf(blob: Blob): Promise<NotebookPdfImage | null> {
   const bytes = async (b: Blob) => new Uint8Array(await b.arrayBuffer());
   if (blob.type === "image/png") return { bytes: await bytes(blob), kind: "png" };
   if (blob.type === "image/jpeg") return { bytes: await bytes(blob), kind: "jpg" };

@@ -6,12 +6,15 @@ import {
   BriefcaseBusiness,
   Check,
   ChevronDown,
+  FileDown,
   ImagePlus,
+  Share2,
   MoreHorizontal,
   Pencil,
   Plus,
   Trash2,
 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -72,11 +75,17 @@ export function ExtensionView() {
   const userId = useAuth().user?.id;
   const chosen = useChosenProject((s) => s.id);
   const [viewing, setViewing] = useState<number | null>(null);
+  const [exporting, setExporting] = useState(false);
   const pickerRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const pickerId = useId();
   const cameraId = useId();
-  const [tab, setTab] = useState<string>("quadro");
+  const params = useSearchParams();
+  // ?aba= opens a tab (the search's meetings open Cronograma).
+  const [tab, setTab] = useState<string>(() => {
+    const asked = params.get("aba");
+    return TABS.some((t) => t.value === asked) ? asked! : "quadro";
+  });
   const [creating, setCreating] = useState(false);
   const [editingProject, setEditingProject] = useState(false);
   const [switching, setSwitching] = useState(false);
@@ -89,9 +98,12 @@ export function ExtensionView() {
   const archive = useArchiveProject();
   const remove = useDeleteProject();
 
+  // A link from the search or Início (?projeto=) opens that project, and it stays the chosen one.
+  const linkedProject = params.get("projeto");
   useEffect(() => {
-    loadChosenProject();
-  }, []);
+    if (linkedProject) chooseProject(linkedProject);
+    else loadChosenProject();
+  }, [linkedProject]);
 
   const today = now ? todayIn(now) : null;
   const failed = projects.error ?? tasks.error ?? hours.error ?? events.error ?? photos.error;
@@ -166,6 +178,34 @@ export function ExtensionView() {
     }
     for (const { name, reason } of result.refused) {
       toast({ title: `Não foi possível adicionar ${name}`, description: reason, tone: "danger" });
+    }
+  }
+
+  async function exportReport(how: "baixar" | "compartilhar") {
+    if (!userId || exporting) return;
+    setMenuOpen(false);
+    setExporting(true);
+    try {
+      const { makeReportPdf, downloadReport, shareReport } = await import("./export-report");
+      const pdf = await makeReportPdf({
+        userId,
+        project: project!,
+        tasks: projectTasks,
+        hours: entries,
+        photos: gallery,
+      });
+      if (how === "baixar") {
+        downloadReport(pdf);
+        toast({ title: "Relatório baixado", description: pdf.fileName, tone: "success" });
+      } else {
+        const result = await shareReport(pdf, `Relatório · ${project!.name}`);
+        if (result === "baixado") toast({ title: "Relatório baixado", description: pdf.fileName, tone: "success" });
+      }
+    } catch (error) {
+      console.error("[lanima] relatório:", error);
+      toast({ title: "Não foi possível gerar o relatório", tone: "danger" });
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -353,6 +393,19 @@ export function ExtensionView() {
 
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Ações do projeto" size="s">
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {/* The report is made on the device: it works offline too. */}
+          <MenuItem
+            icon={FileDown}
+            label="Baixar relatório em PDF"
+            disabled={exporting}
+            onClick={() => void exportReport("baixar")}
+          />
+          <MenuItem
+            icon={Share2}
+            label="Compartilhar relatório"
+            disabled={exporting}
+            onClick={() => void exportReport("compartilhar")}
+          />
           <MenuItem
             icon={Pencil}
             label="Editar projeto"

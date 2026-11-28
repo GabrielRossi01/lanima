@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Locator, Page } from "@playwright/test";
+import type { Download, Locator, Page } from "@playwright/test";
+import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import { addDays, formatDate, todayIn } from "../../lib/dates/calendar";
 import { shortDay, zonedIso } from "../../lib/extension/model";
 import { expect, test } from "./helpers/fixtures";
@@ -606,5 +608,105 @@ test.describe("Documentos do projeto", () => {
 
     await page.goto("/arquivos");
     await expect(page.getByText("anatomia-slides.pdf").filter({ visible: true }).first()).toBeVisible();
+  });
+});
+
+/** Playwright's WebKit reports spaces in download names as "_". */
+const downloadName = (download: Download) => download.suggestedFilename().replace(/_/g, " ");
+
+async function pdfText(download: Download): Promise<string> {
+  const data = new Uint8Array(await readFile((await download.path())!));
+  expect(new TextDecoder().decode(data.slice(0, 5))).toBe("%PDF-");
+  const doc = await pdfjs.getDocument({ data, verbosity: 0 }).promise;
+  const pages: string[] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const content = await (await doc.getPage(i)).getTextContent();
+    pages.push(content.items.map((item) => ("str" in item ? item.str : "")).join(" "));
+  }
+  return pages.join(" ").replace(/\s+/g, " ");
+}
+
+test.describe("Relatório, busca e Início", () => {
+  test("relatório em PDF com horas, tarefas concluídas e a foto com legenda", async ({ page, account }) => {
+    const project = await seedProject(account, { name: "Saúde na praça", advisor: "Profa. Lima" });
+    await seedTasks(account, project.id, [
+      { title: "Relatório parcial", status: "feito", label: "Entrega", label_color: "lilas", position: 1 },
+      { title: "Folder", position: 1 },
+    ]);
+    await seedHours(account, project.id, [
+      { worked_on: addDays(today(), -7), minutes: 180, activity: "Visita à UBS do bairro" },
+    ]);
+    await page.goto("/extensao");
+    await galleryPicker(page).setInputFiles([twoPhotos()[0]]);
+    await expect
+      .poll(async () => (await serverPhotos(project.id)).filter((p) => p.uploaded_at !== null).length, {
+        timeout: 30_000,
+      })
+      .toBe(1);
+    await page.getByRole("button", { name: "Abrir foto: sem legenda" }).click();
+    const viewer = page.getByRole("dialog", { name: "Foto da galeria" });
+    await viewer.getByLabel("Legenda").fill("Barraca de aferição");
+    await viewer.getByRole("button", { name: "Salvar legenda" }).click();
+    await expect(page.getByText("Legenda salva")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "Mais ações do projeto" }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Baixar relatório em PDF" }).click();
+    const report = await download;
+    expect(downloadName(report)).toBe("Relatório Saúde na praça.pdf");
+    const text = await pdfText(report);
+    expect(text).toContain("Saúde na praça");
+    expect(text).toContain("Orientação: Profa. Lima");
+    expect(text).toContain("3h de 60h exigidas (5%)");
+    expect(text).toContain("Visita à UBS do bairro 3h");
+    expect(text).toMatch(/Relatório parcial .*Entrega · concluída em/);
+    expect(text).toContain("1 tarefa ainda em andamento.");
+    expect(text).toContain(`Barraca de aferição · ${formatDate(today())}`);
+  });
+
+  test("a busca do Início encontra tarefas e encontros, e abre o projeto na aba certa", async ({ page, account }) => {
+    await seedProject(account, { name: "Outro projeto" });
+    const project = await seedProject(account, { name: "Saúde na praça" });
+    await seedTasks(account, project.id, [{ title: "Termo de consentimento", label: "Ética", label_color: "lilas" }]);
+    await seedEvents(account, project.id, [
+      { title: "Palestra na escola estadual", kind: "acao", starts_at: zonedIso(addDays(today(), 5), "10:00") },
+    ]);
+    await page.goto("/inicio");
+    const search = page.getByRole("searchbox");
+    await search.fill("termo consentimento");
+    const task = page.getByRole("link", { name: /Termo de consentimento/ });
+    await expect(task).toContainText("Saúde na praça · A fazer · Ética");
+    await task.click();
+    await expect(page.getByRole("heading", { level: 1, name: "Saúde na praça" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Quadro" })).toHaveAttribute("aria-selected", "true");
+
+    await page.goto("/inicio");
+    await page.getByRole("searchbox").fill("palestra escola");
+    await page.getByRole("link", { name: /Palestra na escola estadual/ }).click();
+    await expect(page.getByRole("tab", { name: "Cronograma" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("heading", { level: 1, name: "Saúde na praça" })).toBeVisible();
+  });
+
+  test("o Início mostra o próximo encontro dos projetos em uso", async ({ page, account }) => {
+    const archived = await seedProject(account, { name: "Projeto antigo", archived_at: new Date().toISOString() });
+    await seedEvents(account, archived.id, [
+      { title: "Encontro de um projeto arquivado", starts_at: zonedIso(addDays(today(), 1), "09:00") },
+    ]);
+    await page.goto("/inicio");
+    await expect(page.getByRole("heading", { name: /Bom dia|Boa tarde|Boa noite/ })).toBeVisible();
+    await expect(page.getByText("Extensão · próximo encontro")).toHaveCount(0);
+
+    const project = await seedProject(account, { name: "Saúde na praça" });
+    await seedEvents(account, project.id, [
+      { title: "Reunião com a orientadora", place: "sala 12", starts_at: zonedIso(addDays(today(), 2), "16:00") },
+    ]);
+    await page.reload();
+    const card = page.locator("section").filter({ hasText: "Extensão · próximo encontro" });
+    await expect(card).toContainText("Reunião com a orientadora · sala 12 · Saúde na praça");
+    await expect(card).toContainText("16h");
+    await card.getByRole("link", { name: "Abrir cronograma" }).click();
+    await expect(page.getByRole("tab", { name: "Cronograma" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("heading", { level: 1, name: "Saúde na praça" })).toBeVisible();
   });
 });

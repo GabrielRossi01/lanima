@@ -4,7 +4,7 @@ import { PDF_FONT_FILES } from "@/lib/extract/vendor";
 import type { PdfFontFiles } from "@/lib/study/pdf";
 
 /** The app's fonts for the PDF; null when they can't be had (offline before the first export). */
-async function loadFonts(): Promise<PdfFontFiles | null> {
+export async function loadFonts(): Promise<PdfFontFiles | null> {
   try {
     const get = async (path: string) => {
       const response = await fetch(path);

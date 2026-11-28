@@ -2,7 +2,7 @@
 
 Planner de estudos de Biomedicina, instalável como app (PWA) no Galaxy Tab, no iPad, em celulares e no computador. Custo zero: Vercel Hobby + Supabase Free + planos gratuitos de IA.
 
-> **Estado atual: Fase 7 concluída (Caderno: escrita com S Pen, Apple Pencil ou dedo, com pressão e rejeição da palma; caneta, lápis, marca-texto, borracha, laço, caixas de texto e imagens; páginas, zoom e miniaturas; tudo offline e sincronizado; "Usar no resumo", PDF vetorial, compartilhar e "Salvar no caderno").** Fase 6: Resumos e testes (resumo em tópicos editável com as fontes, banco de questões, teste em 3 passos, modos treino e prova, resultado por tópico e nível, testes offline e PDFs). Fase 5: Arquivos com envio, fotos comprimidas, 250 MB por conta, leitura do texto no aparelho de PDF, Word, slides e fotos com OCR, prévia por página. Fase 4: modo foco com cronômetro, temas, sons, tela acesa, aviso do fim e registro das sessões. Fase 3: Matérias com cor, ícone e aulas da semana, conteúdo do plano de ensino (importar, marcar, reordenar), avaliações com contagem regressiva, metas do dia com as atrasadas no topo, Início com métricas, busca e próxima prova. Fase 2: login por e-mail (link e código) ou Google, onboarding e perfil. Fase 1: sistema visual, AppShell, temas e PWA. As próximas fases estão em `PROMPT_CLAUDE_CODE.md`, seção 10.
+> **Estado atual: Fase 8 concluída (Projeto de extensão: vários projetos, quadro com arrastar e soltar por toque, caneta, mouse e teclado; horas de extensão; galeria com visualizador; cronograma; documentos ligados a Arquivos; horas e fotos registradas sem internet, que sobem depois; relatório em PDF; busca e próximo encontro no Início).** Fase 7: Caderno (escrita com S Pen, Apple Pencil ou dedo, com pressão e rejeição da palma; selecionar, caneta e lápis com 6 cores, marca-texto com 5, borracha, caixas de texto e imagens; páginas, zoom e miniaturas; tudo offline e sincronizado; "Usar no resumo", PDF vetorial, compartilhar e "Salvar no caderno"). Fase 6: Resumos e testes (resumo em tópicos editável com as fontes, banco de questões, teste em 3 passos, modos treino e prova, resultado por tópico e nível, testes offline e PDFs). Fase 5: Arquivos com envio, fotos comprimidas, 250 MB por conta, leitura do texto no aparelho de PDF, Word, slides e fotos com OCR, prévia por página. Fase 4: modo foco com cronômetro, temas, sons, tela acesa, aviso do fim e registro das sessões. Fase 3: Matérias com cor, ícone e aulas da semana, conteúdo do plano de ensino (importar, marcar, reordenar), avaliações com contagem regressiva, metas do dia com as atrasadas no topo, Início com métricas, busca e próxima prova. Fase 2: login por e-mail (link e código) ou Google, onboarding e perfil. Fase 1: sistema visual, AppShell, temas e PWA. As próximas fases estão em `PROMPT_CLAUDE_CODE.md`, seção 10.
 
 ## Rodar no computador
 
@@ -329,6 +329,17 @@ O template do Next 16.4 vem com `cacheComponents` e `partialPrefetching` ligados
 - **"Salvar no caderno"** (no Resumo): os tópicos viram caixas de texto em páginas novas, num caderno escolhido ou num novo com o nome do resumo.
 - **Testes:** a caneta com pressão e os toques são simulados pelo protocolo do Chromium (`Input.dispatchMouseEvent` com `pointerType: "pen"`, `Input.dispatchTouchEvent`); por isso esses testes rodam só no Chromium. **O aceite da fase é no aparelho:** S Pen no Chrome do Galaxy Tab e Apple Pencil no Safari do iPad (pressão, palma, botão lateral e fluidez).
 
+## Decisões técnicas da Fase 8 (projeto de extensão)
+
+- **Banco** (`supabase/migrations/20261128000001_extension.sql`): `extension_projects` (nome, orientação, entrega final, horas exigidas, arquivado), `extension_tasks` (coluna, posição fracionária, etiqueta com cor, data; `done_at` marcado pelo servidor quando a tarefa chega em "Feito"), `extension_hours`, `extension_events` e `extension_photos` (bucket privado `extension`; a foto só sobe depois de registrada, e conta nos 250 MB junto com os arquivos e as imagens do caderno). Um arquivo de Arquivos pode pertencer a um projeto (`files.extension_project_id`); excluir o projeto não apaga o arquivo. Testes em `supabase/tests/phase8.test.sql`.
+- **Equipe:** nesta fase o projeto é de uma conta só. A equipe de verdade (colegas que também usam o Lanima, entrando com código e editando o mesmo quadro) fica para depois da Fase 9, que traz os convites com código; por isso ainda não há `extension_members` nem responsáveis nos cartões.
+- **Quadro** (`features/extension/board.tsx`, @dnd-kit): mouse e caneta arrastam na hora; o dedo segura um instante (um deslize rápido continua rolando a tela); no teclado, Espaço pega o cartão, as setas mudam o lugar e a coluna e Enter abre. Só o cartão movido é gravado (a coluna e o meio entre os vizinhos). No celular e no Galaxy Tab em pé as colunas passam de lado, e a tela rola sozinha ao levar um cartão até a borda. O quadro precisa de internet para mudar; sem ela, fica só para leitura.
+- **Sem internet, no campo** (`features/extension/outbox.ts`): horas e fotos vão primeiro para uma fila no aparelho (Dexie) e aparecem na hora, marcadas "na fila"; sobem sozinhas quando a rede volta, mesmo depois de fechar o app. Cada uma tem o id criado no aparelho, então reenviar a mesma não duplica. Se o espaço de 250 MB acabou, as fotos esperam no aparelho e o app avisa. A tela abre offline (lista no cache persistido e `/extensao` no precache), e as fotos já vistas ficam guardadas no aparelho.
+- **Horários** do cronograma são digitados e mostrados no fuso de São Paulo, qualquer que seja o fuso do aparelho.
+- **Relatório em PDF** (`lib/extension/report.ts`): feito no aparelho com o mesmo escritor dos PDFs de resumo (Fraunces + DM Sans): horas em tabela com o total, tarefas concluídas com a data e as fotos com legenda, duas por linha. Funciona offline; uma foto que nunca foi aberta neste aparelho fica de fora sem internet, e o relatório diz quantas. Baixar ou compartilhar pela folha do sistema.
+- **Layout:** no Galaxy Tab deitado (1024 px) o resumo (horas, galeria e próximo encontro) fica embaixo do quadro; ao lado só a partir de 1280 px, onde as três colunas ainda têm espaço.
+- **Busca e Início:** a busca encontra projetos, tarefas (inclusive as anotações) e encontros, e abre o projeto na aba certa (`/extensao?projeto=…&aba=…`). O Início mostra o próximo encontro dos projetos em uso.
+
 ## Estrutura
 
 ```
@@ -339,10 +350,11 @@ app/                  rotas (App Router); (app) com menu, (full) em tela cheia
   design/             página de componentes
 components/ui/        componentes-base
 components/layout/    AppShell, navegação, instalação, tema
-features/             telas e lógica por módulo (auth, onboarding, perfil, matérias, foco, arquivos, estudo, caderno)
+features/             telas e lógica por módulo (auth, onboarding, perfil, matérias, foco, arquivos, estudo, caderno, extensão)
 lib/                  tema, PWA, datas, cores, Supabase, regras de login e perfil; extract/ (leitura de PDF, Word, slides e OCR);
                       ai/ (provedores, prompts, schemas, cota); study/ (correção, resumo, PDFs);
-                      ink/ (traços, desenho, câmera, caneta e palma, borracha e laço); notebook/ (modelo, sincronização, PDF)
+                      ink/ (traços, desenho, câmera, caneta e palma, borracha e seleção); notebook/ (modelo, sincronização, PDF);
+                      extension/ (modelo, horários de São Paulo, relatório em PDF)
 proxy.ts              renova o cookie da sessão (Next 16: antigo middleware)
 supabase/             config local, migrações, seed, testes de RLS e modelo de e-mail
 tests/unit/           Vitest

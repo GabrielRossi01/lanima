@@ -4,7 +4,7 @@ export function normalizeText(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR").trim();
 }
 
-export type SearchKind = "materia" | "topico" | "avaliacao" | "meta" | "arquivo" | "nota";
+export type SearchKind = "materia" | "topico" | "avaliacao" | "meta" | "arquivo" | "nota" | "extensao";
 
 export interface SearchItem {
   kind: SearchKind;
@@ -24,6 +24,7 @@ export const SEARCH_KIND_LABEL: Record<SearchKind, string> = {
   meta: "Metas",
   arquivo: "Arquivos",
   nota: "Caderno",
+  extensao: "Extensão",
 };
 
 /**

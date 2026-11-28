@@ -1,5 +1,5 @@
 import fontkit from "@pdf-lib/fontkit";
-import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
+import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
 import {
   DIFFICULTY_LABELS,
   QUESTION_TYPE_LABELS,
@@ -225,6 +225,35 @@ class Writer {
     // The footnote mark is at the end: the last line cites it.
     if (opts.refs?.length) lines[lines.length - 1].refs = opts.refs;
     this.lines(lines);
+  }
+
+  /**
+   * A row of pictures side by side (the extension report's photos), each fit in its cell, with a
+   * one-line caption under it (cut with "…" when longer).
+   */
+  pictures(cells: readonly { image: PDFImage; caption: string }[], columns: number, height: number) {
+    const gap = 14;
+    const cellWidth = (WIDTH - gap * (columns - 1)) / columns;
+    const captionHeight = 16;
+    this.keep(height + captionHeight + 4);
+    const top = this.y;
+    cells.forEach(({ image, caption }, i) => {
+      const scale = Math.min(cellWidth / image.width, height / image.height);
+      const w = image.width * scale;
+      const h = image.height * scale;
+      const x = MARGIN.x + i * (cellWidth + gap);
+      this.page.drawRectangle({ x, y: top - height, width: cellWidth, height, color: C.soft });
+      this.page.drawImage(image, {
+        x: x + (cellWidth - w) / 2,
+        y: top - height + (height - h) / 2,
+        width: w,
+        height: h,
+      });
+      let text = this.clean(caption, "sans");
+      while (text.length > 2 && this.width(text, "sans", 8.5) > cellWidth) text = `${text.slice(0, -2)}…`;
+      this.page.drawText(text, { x, y: top - height - 12, size: 8.5, font: this.fonts.sans, color: C.muted });
+    });
+    this.y = top - height - captionHeight - 4;
   }
 
   rule() {
@@ -560,3 +589,7 @@ export function studyPdf(input: StudyPdfInput, files: PdfFontFiles | null): Prom
 }
 
 export { pdfFileName } from "./file-name";
+
+/** The same page writer, for other reports made on the device (the extension project's). */
+export { Writer as PdfWriter, start as startPdf, header as pdfHeader, C as PDF_COLORS, WIDTH as PDF_WIDTH };
+export type { Run as PdfRun, Line as PdfLine };

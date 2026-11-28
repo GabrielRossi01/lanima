@@ -8,6 +8,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
 import { MetricCard } from "@/components/ui/metric-card";
 import { ProgressBar } from "@/components/ui/progress-bar";
+import { ExtensionMeetingCard } from "@/features/extension/home-card";
 import { GoalsCard } from "@/features/goals/goals-card";
 import { useGoals } from "@/features/goals/queries";
 import { useProfile } from "@/features/profile/queries";
@@ -330,6 +331,7 @@ export function HomeView() {
                 .map((f) => f.id)}
             />
           )}
+          {now && <ExtensionMeetingCard now={now} />}
           {today && <WeekAgenda subjects={active} assessments={activeAssessments} today={today} />}
           {subjects.data && active.length === 0 && (
             <Card tone="alt">

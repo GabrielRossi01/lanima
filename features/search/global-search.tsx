@@ -1,12 +1,24 @@
 "use client";
 
-import { BookOpen, CalendarClock, CircleCheck, FileText, ListTree, NotebookPen, type LucideIcon } from "lucide-react";
+import {
+  BookOpen,
+  BriefcaseBusiness,
+  CalendarClock,
+  CircleCheck,
+  FileText,
+  ListTree,
+  NotebookPen,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { SearchField } from "@/components/ui/input";
 import { useFiles } from "@/features/files/queries";
 import { useGoals } from "@/features/goals/queries";
+import { useEvents, useProjects, useTasks } from "@/features/extension/queries";
 import { useNotebooks } from "@/features/notebook/queries";
+import { eventTimeLabel, localParts, shortDay, TASK_STATUS_LABEL, type TaskStatus } from "@/lib/extension/model";
+import { extensionHref } from "@/lib/extension/links";
 import { useAssessments, useSubjects, useTopics } from "@/features/subjects/queries";
 import { cn } from "@/lib/cn";
 import { formatDate, type IsoDate } from "@/lib/dates/calendar";
@@ -20,11 +32,13 @@ const KIND_ICON: Record<SearchKind, LucideIcon> = {
   meta: CircleCheck,
   arquivo: FileText,
   nota: NotebookPen,
+  extensao: BriefcaseBusiness,
 };
 
 /**
- * Search at the top of Início: subjects, syllabus topics, assessments, goals, files and the notebook
- * (titles and the text of the text boxes), accents and case ignored.
+ * Search at the top of Início: subjects, syllabus topics, assessments, goals, files, the notebook
+ * (titles and the text of the text boxes) and the extension project (projects, cards and meetings),
+ * accents and case ignored.
  */
 export function GlobalSearch({ today, className }: { today: IsoDate | null; className?: string }) {
   const [query, setQuery] = useState("");
@@ -34,7 +48,11 @@ export function GlobalSearch({ today, className }: { today: IsoDate | null; clas
   const goals = useGoals(today).data ?? [];
   const files = useFiles().data ?? [];
   const notebooks = useNotebooks().data ?? [];
+  const projects = useProjects().data ?? [];
+  const tasks = useTasks().data ?? [];
+  const events = useEvents().data ?? [];
   const resultsId = useId();
+  const projectName = new Map(projects.map((p) => [p.id, p.name]));
 
   const nameOf = new Map(subjects.map((s) => [s.id, s.name]));
   const items: SearchItem[] = [
@@ -96,6 +114,37 @@ export function GlobalSearch({ today, className }: { today: IsoDate | null; clas
       );
       return [...notebook, ...pages];
     }),
+    // The extension project: projects, cards of the board and the schedule.
+    ...projects.map((p) => ({
+      kind: "extensao" as const,
+      id: p.id,
+      title: p.name,
+      detail: p.archived_at ? "projeto arquivado" : `projeto${p.advisor ? ` · ${p.advisor}` : ""}`,
+      href: extensionHref(p.id),
+    })),
+    ...tasks.map((t) => ({
+      kind: "extensao" as const,
+      id: t.id,
+      title: t.title,
+      detail: [projectName.get(t.project_id), TASK_STATUS_LABEL[t.status as TaskStatus], t.label]
+        .filter(Boolean)
+        .join(" · "),
+      body: t.notes ?? undefined,
+      href: extensionHref(t.project_id),
+    })),
+    ...events.map((e) => ({
+      kind: "extensao" as const,
+      id: e.id,
+      title: e.title,
+      detail: [
+        projectName.get(e.project_id),
+        `${shortDay(localParts(e.starts_at).day)}, ${eventTimeLabel(e.starts_at, e.ends_at)}`,
+        e.place,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      href: extensionHref(e.project_id, "cronograma"),
+    })),
   ];
   const results = searchItems(items, query);
   const open = query.trim().length > 0;
