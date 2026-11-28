@@ -43,9 +43,9 @@ export function projectHours(
 ): HoursEntry[] {
   const onServer = server.filter((h) => h.project_id === projectId);
   const known = new Set(onServer.map((h) => h.id));
-  const queued = queue
-    .filter((q) => q.hours.project_id === projectId && !known.has(q.id))
-    .map((q) => ({ ...q.hours, queued: true }));
+  const queued = queue.flatMap((q) =>
+    q.kind === "hours" && q.hours.project_id === projectId && !known.has(q.id) ? [{ ...q.hours, queued: true }] : [],
+  );
   return [...onServer.map((h) => ({ ...h, queued: false })), ...queued].sort(
     (a, b) => b.worked_on.localeCompare(a.worked_on) || Number(b.queued) - Number(a.queued),
   );

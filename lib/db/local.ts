@@ -115,6 +115,14 @@ export interface ExtensionOutboxRow {
   createdAt: number;
 }
 
+/** A gallery photo kept on the device once seen (or sent from here), so the gallery opens offline. */
+export interface ExtensionPhotoRow {
+  userId: string;
+  id: string;
+  projectId: string;
+  blob: Blob;
+}
+
 type LocalDb = Dexie & {
   focusTimer: EntityTable<FocusTimerRow, "userId">;
   focusPrefs: EntityTable<FocusPrefsRow, "userId">;
@@ -125,6 +133,7 @@ type LocalDb = Dexie & {
   notebookPages: Table<NotebookPageRow, [string, string]>;
   notebookImages: Table<NotebookImageRow, [string, string]>;
   extensionOutbox: Table<ExtensionOutboxRow, [string, string]>;
+  extensionPhotos: Table<ExtensionPhotoRow, [string, string]>;
 };
 
 let db: LocalDb | null | undefined;
@@ -143,7 +152,10 @@ export function localDb(): LocalDb | null {
       notebookPages: "[userId+id], userId, [userId+notebookId]",
       notebookImages: "[userId+id], userId, [userId+pageId]",
     });
-    created.version(6).stores({ extensionOutbox: "[userId+id], userId" });
+    created.version(6).stores({
+      extensionOutbox: "[userId+id], userId",
+      extensionPhotos: "[userId+id], userId, [userId+projectId]",
+    });
     db = created;
   }
   return db;

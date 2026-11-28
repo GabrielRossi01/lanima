@@ -144,11 +144,14 @@ function canonicalMime(kind: Exclude<FileKind, "foto">): string {
 export async function uploadFiles(input: {
   files: File[];
   subjectId: string | null;
+  /** Sent from an extension project's "Documentos": the files belong to it too. */
+  extensionProjectId?: string | null;
   userId: string;
   existing: readonly StoredFile[];
   queryClient: QueryClient;
 }): Promise<UploadReport> {
   const { files, subjectId, userId, existing, queryClient } = input;
+  const extensionProjectId = input.extensionProjectId ?? null;
   const report: UploadReport = { sent: [], refused: [], duplicates: [], quotaFull: false };
   const supabase = getSupabase();
   const known = new Map(existing.map((f) => [f.sha256, f]));
@@ -172,6 +175,10 @@ export async function uploadFiles(input: {
       const duplicate = known.get(hash);
       if (duplicate) {
         report.duplicates.push({ name: file.name, existing: duplicate });
+        // Already in Arquivos: sent again from a project, it just joins the project.
+        if (extensionProjectId) {
+          await supabase.from("files").update({ extension_project_id: extensionProjectId }).eq("id", duplicate.id);
+        }
         continue;
       }
       const kind = accepted.kind;
@@ -193,6 +200,7 @@ export async function uploadFiles(input: {
       const inserted = await supabase.from("files").insert({
         id,
         subject_id: subjectId,
+        extension_project_id: extensionProjectId,
         name,
         kind,
         mime_type: mime,

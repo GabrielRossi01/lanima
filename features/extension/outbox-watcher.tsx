@@ -6,7 +6,7 @@ import { toast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/auth-provider";
 import { formatMinutes } from "@/lib/extension/model";
 import { loadOutbox, onQueued, sendOutbox } from "./outbox";
-import { hoursKey } from "./queries";
+import { hoursKey, photosKey } from "./queries";
 
 /** A send that failed while online (a blip, a server error) is tried again after this. */
 const RETRY_MS = 30_000;
@@ -33,11 +33,27 @@ export function ExtensionOutboxWatcher() {
       if (stopped) return;
       if (result.sent > 0 || result.refused.length > 0) {
         void queryClient.invalidateQueries({ queryKey: hoursKey(userId) });
+        void queryClient.invalidateQueries({ queryKey: photosKey(userId) });
       }
       for (const item of result.refused) {
+        toast(
+          item.kind === "hours"
+            ? {
+                title: "Um registro de horas não foi aceito",
+                description: `${formatMinutes(item.hours.minutes)} de “${item.hours.activity}”: o projeto pode ter sido excluído.`,
+                tone: "danger",
+              }
+            : {
+                title: "Uma foto não foi aceita",
+                description: "O projeto pode ter sido excluído.",
+                tone: "danger",
+              },
+        );
+      }
+      if (result.quotaFull) {
         toast({
-          title: "Um registro de horas não foi aceito",
-          description: `${formatMinutes(item.hours.minutes)} de “${item.hours.activity}”: o projeto pode ter sido excluído.`,
+          title: "Seu espaço de 250 MB acabou",
+          description: "As fotos na fila ficam neste aparelho. Libere espaço em Arquivos para enviá-las.",
           tone: "danger",
         });
       }

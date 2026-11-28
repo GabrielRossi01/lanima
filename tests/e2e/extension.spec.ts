@@ -1,8 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { addDays, formatDate, todayIn } from "../../lib/dates/calendar";
 import { shortDay, zonedIso } from "../../lib/extension/model";
 import { expect, test } from "./helpers/fixtures";
 import {
+  projectFiles,
   projectsOf,
   seedEvents,
   seedHours,
@@ -11,6 +14,8 @@ import {
   serverBoard,
   serverEvents,
   serverHours,
+  serverPhotos,
+  storedPhotos,
 } from "./helpers/extension";
 import { describeHorizontalOverflow } from "./helpers/overflow";
 
@@ -441,5 +446,165 @@ test.describe("Cronograma", () => {
     // The board's side column shows the next one (none coming now).
     await page.getByRole("tab", { name: "Quadro" }).click();
     await expect(page.getByText("Nenhum encontro marcado.")).toBeVisible();
+  });
+});
+
+const fixture = (name: string) => join(__dirname, "..", "fixtures", "files", name);
+/** Two different photos (the same picture, saved as two files). */
+const twoPhotos = () => {
+  const buffer = readFileSync(fixture("livro-pagina.png"));
+  return [
+    { name: "barraca.png", mimeType: "image/png", buffer },
+    { name: "fila.png", mimeType: "image/png", buffer },
+  ];
+};
+const galleryPicker = (page: Page) => page.getByLabel("Escolher fotos para a galeria");
+const queuedTiles = (page: Page) =>
+  page
+    .getByRole("tabpanel")
+    .getByRole("button", { name: /^Abrir foto/ })
+    .filter({ hasText: "Na fila" });
+
+test.describe("Galeria", () => {
+  test("sem internet as fotos ficam na fila, aparecem na hora, resistem a fechar o app e sobem quando a rede volta", async ({
+    page,
+    context,
+    account,
+    browserName,
+  }) => {
+    test.skip(
+      browserName !== "chromium",
+      "Precache do service worker verificado no Chromium (o WebKit do CI não o completa).",
+    );
+    const project = await seedProject(account);
+    await page.goto("/extensao");
+    await expect(page.getByRole("heading", { level: 1, name: project.name })).toBeVisible();
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30_000 });
+    await page.waitForFunction(async () => Boolean(await caches.match("/extensao")), null, { timeout: 30_000 });
+
+    await context.setOffline(true);
+    await galleryPicker(page).setInputFiles(twoPhotos());
+    await expect(page.getByText("2 fotos adicionadas")).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Galeria" })).toHaveAttribute("aria-selected", "true");
+    await expect(queuedTiles(page)).toHaveCount(2);
+    // The pictures show from the device.
+    await expect(page.getByRole("tabpanel").locator('img[src^="blob:"]')).toHaveCount(2);
+    expect(await serverPhotos(project.id)).toEqual([]);
+
+    await page.reload();
+    await page.getByRole("tab", { name: "Galeria" }).click();
+    await expect(queuedTiles(page)).toHaveCount(2);
+
+    await context.setOffline(false);
+    await expect
+      .poll(async () => (await serverPhotos(project.id)).filter((p) => p.uploaded_at !== null).length, {
+        timeout: 30_000,
+      })
+      .toBe(2);
+    const sent = await serverPhotos(project.id);
+    // Compressed on the device (the original PNG is bigger), and the files are in the bucket.
+    expect(sent.every((p) => ["image/webp", "image/jpeg"].includes(p.mime_type))).toBe(true);
+    expect((await storedPhotos(account)).sort()).toEqual(sent.map((p) => p.id).sort());
+    await expect(queuedTiles(page)).toHaveCount(0);
+    await expect(page.getByRole("tabpanel").locator("img")).toHaveCount(2);
+  });
+
+  test("visualizador: legenda, passar de foto e excluir; excluir o projeto apaga os arquivos", async ({
+    page,
+    account,
+  }) => {
+    const project = await seedProject(account);
+    await page.goto("/extensao");
+    await galleryPicker(page).setInputFiles(twoPhotos());
+    await expect
+      .poll(async () => (await serverPhotos(project.id)).filter((p) => p.uploaded_at !== null).length, {
+        timeout: 30_000,
+      })
+      .toBe(2);
+
+    await page.getByRole("button", { name: "Abrir foto: sem legenda" }).first().click();
+    const viewer = page.getByRole("dialog", { name: "Foto da galeria" });
+    await expect(viewer.getByText("1 de 2")).toBeVisible();
+    await viewer.getByLabel("Legenda").fill("Barraca de aferição");
+    await viewer.getByRole("button", { name: "Salvar legenda" }).click();
+    await expect(page.getByText("Legenda salva")).toBeVisible();
+    await expect
+      .poll(async () => (await serverPhotos(project.id)).map((p) => p.caption).filter(Boolean))
+      .toEqual(["Barraca de aferição"]);
+
+    await viewer.getByRole("button", { name: "Próxima foto" }).click();
+    await expect(viewer.getByText("2 de 2")).toBeVisible();
+    await page.keyboard.press("ArrowLeft");
+    await expect(viewer.getByText("1 de 2")).toBeVisible();
+    await expect(viewer.getByLabel("Legenda")).toHaveValue("Barraca de aferição");
+    // A swipe to the left shows the next one (the finger and the pen go the same way).
+    const picture = (await viewer.getByRole("img").boundingBox())!;
+    const y = picture.y + picture.height / 2;
+    await page.mouse.move(picture.x + picture.width * 0.7, y);
+    await page.mouse.down();
+    await page.mouse.move(picture.x + picture.width * 0.2, y, { steps: 6 });
+    await page.mouse.up();
+    await expect(viewer.getByText("2 de 2")).toBeVisible();
+    await page.keyboard.press("ArrowLeft");
+    await expect(viewer.getByText("1 de 2")).toBeVisible();
+
+    await viewer.getByRole("button", { name: "Excluir foto" }).click();
+    await page
+      .getByRole("dialog", { name: "Excluir esta foto?" })
+      .getByRole("button", { name: "Excluir foto" })
+      .click();
+    await expect(page.getByText("Foto excluída", { exact: true })).toBeVisible();
+    await expect.poll(async () => (await serverPhotos(project.id)).length).toBe(1);
+    await expect.poll(async () => (await storedPhotos(account)).length).toBe(1);
+    await expect(viewer.getByText("1 de 1")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(viewer).toBeHidden();
+
+    await page.getByRole("tab", { name: "Quadro" }).click();
+    await expect(
+      page.getByRole("complementary", { name: "Resumo do projeto" }).getByRole("button", { name: "1 foto" }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Mais ações do projeto" }).click();
+    await page.getByRole("button", { name: "Excluir projeto" }).click();
+    await page
+      .getByRole("dialog", { name: "Excluir o projeto?" })
+      .getByRole("button", { name: "Excluir projeto" })
+      .click();
+    await expect(page.getByRole("heading", { name: "Seu projeto de extensão" })).toBeVisible();
+    await expect.poll(() => storedPhotos(account)).toEqual([]);
+  });
+});
+
+test.describe("Documentos do projeto", () => {
+  test("enviar pelo projeto, ligar e desligar arquivos de Arquivos", async ({ page, account }) => {
+    const project = await seedProject(account);
+    await page.goto("/extensao");
+    await page.getByRole("tab", { name: "Documentos" }).click();
+    await expect(page.getByRole("heading", { name: "Nenhum documento no projeto" })).toBeVisible();
+
+    await page.getByLabel("Escolher arquivos").setInputFiles(fixture("anatomia-slides.pdf"));
+    await expect(page.getByText("Arquivo enviado", { exact: true })).toBeVisible();
+    await expect.poll(() => projectFiles(project.id)).toEqual(["anatomia-slides.pdf"]);
+    // A table from the tablet up, a list on the phone: the one on screen.
+    await expect(
+      page.getByRole("tabpanel").getByText("anatomia-slides.pdf").filter({ visible: true }).first(),
+    ).toBeVisible();
+
+    // Out of the project: it stays in Arquivos.
+    await page.getByRole("button", { name: "Ligar de Arquivos" }).click();
+    const sheet = page.getByRole("dialog", { name: "Ligar de Arquivos" });
+    await sheet.getByRole("checkbox", { name: /anatomia-slides\.pdf/ }).uncheck();
+    await sheet.getByRole("button", { name: "Salvar" }).click();
+    await expect(page.getByRole("heading", { name: "Nenhum documento no projeto" })).toBeVisible();
+    await expect.poll(() => projectFiles(project.id)).toEqual([]);
+
+    await page.getByRole("button", { name: "Ligar de Arquivos" }).click();
+    await sheet.getByRole("checkbox", { name: /anatomia-slides\.pdf/ }).check();
+    await sheet.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(() => projectFiles(project.id)).toEqual(["anatomia-slides.pdf"]);
+
+    await page.goto("/arquivos");
+    await expect(page.getByText("anatomia-slides.pdf").filter({ visible: true }).first()).toBeVisible();
   });
 });

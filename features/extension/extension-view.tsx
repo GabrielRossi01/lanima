@@ -6,14 +6,13 @@ import {
   BriefcaseBusiness,
   Check,
   ChevronDown,
-  FileText,
-  Images,
+  ImagePlus,
   MoreHorizontal,
   Pencil,
   Plus,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -36,14 +35,19 @@ import {
 import { useNow } from "@/lib/hooks/use-now";
 import { useOnline } from "@/lib/hooks/use-online";
 import { errorTag, friendlyError } from "@/lib/supabase/errors";
+import { useAuth } from "@/features/auth/auth-provider";
+import { addPhotos } from "./add-photos";
 import { HoursCard, NextMeetingCard } from "./aside";
 import { Board } from "./board";
+import { DocumentsTab } from "./documents-tab";
 import { EventSheet } from "./event-sheet";
+import { GalleryPreviewCard, GalleryTab, projectPhotos } from "./gallery-tab";
 import { HoursSheet, projectHours } from "./hours-sheet";
 import { useOutbox } from "./outbox";
+import { PhotoViewer } from "./photo-viewer";
 import { chooseProject, loadChosenProject, useChosenProject } from "./prefs";
 import { ProjectFormSheet } from "./project-form-sheet";
-import { useArchiveProject, useDeleteProject, useEvents, useHours, useProjects, useTasks } from "./queries";
+import { useArchiveProject, useDeleteProject, useEvents, useHours, usePhotos, useProjects, useTasks } from "./queries";
 import { ScheduleTab } from "./schedule-tab";
 import { TaskSheet } from "./task-sheet";
 
@@ -64,7 +68,14 @@ export function ExtensionView() {
   const tasks = useTasks();
   const hours = useHours();
   const events = useEvents();
+  const photos = usePhotos();
+  const userId = useAuth().user?.id;
   const chosen = useChosenProject((s) => s.id);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const pickerId = useId();
+  const cameraId = useId();
   const [tab, setTab] = useState<string>("quadro");
   const [creating, setCreating] = useState(false);
   const [editingProject, setEditingProject] = useState(false);
@@ -83,8 +94,8 @@ export function ExtensionView() {
   }, []);
 
   const today = now ? todayIn(now) : null;
-  const failed = projects.error ?? tasks.error ?? hours.error ?? events.error;
-  const ready = projects.data && tasks.data && hours.data && events.data && today && now;
+  const failed = projects.error ?? tasks.error ?? hours.error ?? events.error ?? photos.error;
+  const ready = projects.data && tasks.data && hours.data && events.data && photos.data && today && now;
 
   if (!ready) {
     return failed ? (
@@ -139,6 +150,25 @@ export function ExtensionView() {
   const projectTasks = own(tasks.data!) as TaskRow[];
   const projectEvents = own(events.data!) as EventRow[];
   const entries = projectHours(hours.data!, queue, project.id);
+  const gallery = projectPhotos(photos.data!, queue, project.id);
+
+  async function sendPhotos(list: FileList | null) {
+    const picked = Array.from(list ?? []);
+    if (picked.length === 0 || !userId) return;
+    const result = await addPhotos(userId, project!.id, picked);
+    if (result.added > 0) {
+      toast({
+        title: result.added === 1 ? "Foto adicionada" : `${result.added} fotos adicionadas`,
+        description: navigator.onLine ? "Enviando para a galeria." : "Ficam na fila e sobem quando a internet voltar.",
+        tone: "success",
+      });
+      setTab("galeria");
+    }
+    for (const { name, reason } of result.refused) {
+      toast({ title: `Não foi possível adicionar ${name}`, description: reason, tone: "danger" });
+    }
+  }
+
   const subtitle = [
     project.advisor && `Orientação: ${project.advisor}`,
     project.due_date && `entrega final em ${shortDay(project.due_date)}`,
@@ -165,6 +195,16 @@ export function ExtensionView() {
           {project.archived_at && <p className="type-caption m-0 font-semibold text-warning-text">Arquivado</p>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          {/* Photos work offline: they wait on the device. */}
+          {(tab === "quadro" || tab === "galeria") && (
+            <Button
+              variant={tab === "galeria" ? "primary" : "secondary"}
+              icon={ImagePlus}
+              onClick={() => pickerRef.current?.click()}
+            >
+              Enviar fotos
+            </Button>
+          )}
           {tab === "quadro" && (
             <Button icon={Plus} onClick={() => setTaskEditing({ task: null, status: "a_fazer" })} disabled={!online}>
               Nova tarefa
@@ -208,12 +248,19 @@ export function ExtensionView() {
                   Registrar horas
                 </Button>
               </HoursCard>
+              <GalleryPreviewCard photos={gallery} onSeeAll={() => setTab("galeria")} />
               <NextMeetingCard events={projectEvents} now={now!} />
             </aside>
           </div>
         </TabPanel>
         <TabPanel value="galeria">
-          <EmptyState icon={Images} title="Galeria" description="As fotos do projeto chegam no próximo passo." />
+          <GalleryTab
+            photos={gallery}
+            today={today!}
+            onOpen={setViewing}
+            onPick={() => pickerRef.current?.click()}
+            onCamera={() => cameraRef.current?.click()}
+          />
         </TabPanel>
         <TabPanel value="cronograma">
           <ScheduleTab
@@ -228,9 +275,43 @@ export function ExtensionView() {
           />
         </TabPanel>
         <TabPanel value="documentos">
-          <EmptyState icon={FileText} title="Documentos" description="Os documentos chegam no próximo passo." />
+          <DocumentsTab projectId={project.id} />
         </TabPanel>
       </Tabs>
+
+      <label htmlFor={pickerId} className="sr-only">
+        Escolher fotos para a galeria
+      </label>
+      <input
+        ref={pickerRef}
+        id={pickerId}
+        type="file"
+        accept="image/*"
+        multiple
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          void sendPhotos(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      <label htmlFor={cameraId} className="sr-only">
+        Tirar foto para a galeria
+      </label>
+      <input
+        ref={cameraRef}
+        id={cameraId}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          void sendPhotos(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      <PhotoViewer photos={gallery} index={viewing} onIndex={setViewing} />
 
       <HoursSheet
         open={registering}

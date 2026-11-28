@@ -85,6 +85,29 @@ export async function serverEvents(projectId: string) {
   return data;
 }
 
+export async function serverPhotos(projectId: string) {
+  const { data, error } = await adminClient()
+    .from("extension_photos")
+    .select("id, caption, mime_type, size_bytes, storage_path, uploaded_at")
+    .eq("project_id", projectId)
+    .order("taken_at");
+  if (error) throw error;
+  return data;
+}
+
+/** The names of the files in the account's folder of the "extension" bucket. */
+export async function storedPhotos(account: TestAccount) {
+  const { data, error } = await adminClient().storage.from("extension").list(account.id);
+  if (error) throw error;
+  return data.map((f) => f.name);
+}
+
+export async function projectFiles(projectId: string) {
+  const { data, error } = await adminClient().from("files").select("name").eq("extension_project_id", projectId);
+  if (error) throw error;
+  return data.map((f) => f.name);
+}
+
 export async function projectsOf(account: TestAccount) {
   const { data, error } = await adminClient()
     .from("extension_projects")

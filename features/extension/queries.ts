@@ -2,10 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/auth-provider";
+import { readLocal, writeLocal } from "@/lib/db/local";
 import type {
   EventKind,
   EventRow,
   HoursRow,
+  PhotoRow,
   ProjectForm,
   ProjectRow,
   TaskForm,
@@ -14,6 +16,7 @@ import type {
 } from "@/lib/extension/model";
 import { getSupabase } from "@/lib/supabase/client";
 import { DataError } from "@/lib/supabase/errors";
+import { keepPhoto, PHOTOS_BUCKET } from "./outbox";
 
 /**
  * The extension project's data. Small tables, loaded whole and kept in the persisted cache, so the
@@ -25,6 +28,9 @@ export const projectsKey = (userId: string | undefined) => ["extension-projects"
 export const tasksKey = (userId: string | undefined) => ["extension-tasks", userId] as const;
 export const hoursKey = (userId: string | undefined) => ["extension-hours", userId] as const;
 export const eventsKey = (userId: string | undefined) => ["extension-events", userId] as const;
+export const photosKey = (userId: string | undefined) => ["extension-photos", userId] as const;
+/** A photo's file as an object URL (not persisted: it lives in the device's photo store). */
+const photoFileKey = (userId: string | undefined, id: string) => ["extension-photo-file", userId, id] as const;
 
 function check<T>(result: {
   data: T | null;
@@ -158,12 +164,24 @@ export function useDeleteProject() {
   const userId = useUserId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => check(await getSupabase().from("extension_projects").delete().eq("id", id)),
+    mutationFn: async (id: string) => {
+      const supabase = getSupabase();
+      // The photos' files go too: the rows leave with the project, the files would only take space.
+      const photos = check(await supabase.from("extension_photos").select("id, storage_path").eq("project_id", id));
+      check(await supabase.from("extension_projects").delete().eq("id", id));
+      if (photos.length > 0) await supabase.storage.from(PHOTOS_BUCKET).remove(photos.map((p) => p.storage_path));
+      if (userId) await writeLocal(userId, (db) => db.extensionPhotos.where({ userId, projectId: id }).delete());
+    },
     onSuccess: () =>
       Promise.all(
-        [projectsKey(userId), tasksKey(userId), hoursKey(userId), eventsKey(userId), ["files", userId]].map(
-          (queryKey) => queryClient.invalidateQueries({ queryKey }),
-        ),
+        [
+          projectsKey(userId),
+          tasksKey(userId),
+          hoursKey(userId),
+          eventsKey(userId),
+          photosKey(userId),
+          ["files", userId],
+        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
       ),
   });
 }
@@ -326,4 +344,87 @@ export function useDeleteEvent() {
     (list, id) => list.filter((e) => e.id !== id),
     async (id) => check(await getSupabase().from("extension_events").delete().eq("id", id)),
   );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Gallery (sending goes through the device's queue: outbox.ts)
+// ---------------------------------------------------------------------------------------------
+
+/** The photos on the server whose file finished going up. */
+export function usePhotos() {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: photosKey(userId),
+    enabled: Boolean(userId),
+    queryFn: async (): Promise<PhotoRow[]> =>
+      check(
+        await getSupabase()
+          .from("extension_photos")
+          .select("*")
+          .not("uploaded_at", "is", null)
+          .order("taken_at", { ascending: false }),
+      ),
+  });
+}
+
+/**
+ * A photo's file: from the device, or downloaded once and kept there (the gallery opens offline).
+ * Null offline when it was never seen on this device.
+ */
+export function usePhotoFile(photo: Pick<PhotoRow, "id" | "project_id" | "storage_path"> | null) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: photoFileKey(userId, photo?.id ?? ""),
+    enabled: Boolean(userId && photo),
+    staleTime: Infinity,
+    gcTime: 10 * 60_000,
+    queryFn: async () => {
+      const local = await readLocal((db) => db.extensionPhotos.get([userId!, photo!.id]));
+      if (local?.blob instanceof Blob) return URL.createObjectURL(local.blob);
+      if (!navigator.onLine) return null;
+      const { data, error } = await getSupabase().storage.from(PHOTOS_BUCKET).download(photo!.storage_path);
+      if (error || !data) return null;
+      await keepPhoto(userId!, photo!.id, photo!.project_id, data);
+      return URL.createObjectURL(data);
+    },
+  });
+}
+
+export function useSaveCaption() {
+  const userId = useUserId();
+  return useOptimistic<{ id: string; caption: string | null }, PhotoRow>(
+    photosKey(userId),
+    (list, { id, caption }) => list.map((p) => (p.id === id ? { ...p, caption } : p)),
+    async ({ id, caption }) => check(await getSupabase().from("extension_photos").update({ caption }).eq("id", id)),
+  );
+}
+
+/** Deletes a photo: its row (freeing its place in the 250 MB), its file, and the device's copy. */
+export function useDeletePhoto() {
+  const userId = useUserId();
+  return useOptimistic<Pick<PhotoRow, "id" | "storage_path">, PhotoRow>(
+    photosKey(userId),
+    (list, { id }) => list.filter((p) => p.id !== id),
+    async ({ id, storage_path }) => {
+      check(await getSupabase().from("extension_photos").delete().eq("id", id));
+      // The row is what counts; a file left behind is only space on the server.
+      await getSupabase().storage.from(PHOTOS_BUCKET).remove([storage_path]);
+      if (userId) await writeLocal(userId, (db) => db.extensionPhotos.delete([userId, id]));
+    },
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Documents: files of Arquivos tied to the project
+// ---------------------------------------------------------------------------------------------
+
+/** Ties files to the project (or unties them, with null). They stay in Arquivos either way. */
+export function useLinkFiles() {
+  const userId = useUserId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ ids, projectId }: { ids: string[]; projectId: string | null }) =>
+      check(await getSupabase().from("files").update({ extension_project_id: projectId }).in("id", ids)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["files", userId] }),
+  });
 }

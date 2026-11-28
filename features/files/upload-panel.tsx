@@ -26,6 +26,7 @@ function announce(
   subjectName: (id: string | null) => string,
   go: (href: string) => void,
   subjectId: string | null,
+  toProject = false,
 ) {
   const { sent, refused, duplicates } = report;
   if (sent.length > 0) {
@@ -45,7 +46,9 @@ function announce(
   for (const { name, existing } of duplicates) {
     toast({
       title: "Você já enviou este arquivo",
-      description: `${name} já está em ${subjectName(existing.subject_id)}, como “${existing.name}”.`,
+      description: toProject
+        ? `${name} já estava em Arquivos, como “${existing.name}”, e agora faz parte do projeto.`
+        : `${name} já está em ${subjectName(existing.subject_id)}, como “${existing.name}”.`,
       tone: "info",
     });
   }
@@ -63,9 +66,10 @@ function announce(
 
 /**
  * Where files come in (section 7.9): drop area, "Escolher arquivos" and "Tirar foto". Google Drive
- * and iCloud come through the system picker. With `subjectId`, files go to that subject.
+ * and iCloud come through the system picker. With `subjectId`, files go to that subject; with
+ * `extensionProjectId`, they belong to that extension project too.
  */
-export function UploadPanel({ subjectId }: { subjectId?: string }) {
+export function UploadPanel({ subjectId, extensionProjectId }: { subjectId?: string; extensionProjectId?: string }) {
   const { user } = useAuth();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -92,11 +96,12 @@ export function UploadPanel({ subjectId }: { subjectId?: string }) {
     const report = await uploadFiles({
       files: picked,
       subjectId: destination,
+      extensionProjectId,
       userId: user.id,
       existing: (files.data ?? []) as StoredFile[],
       queryClient,
     });
-    announce(report, subjectName, (href) => router.push(href), destination);
+    announce(report, subjectName, (href) => router.push(href), destination, Boolean(extensionProjectId));
   }
 
   function onDrop(event: DragEvent) {
