@@ -6,8 +6,21 @@ export const CACHE_KEY = "lanima:cache";
 /** Last signed-in user on this device, so the app still opens offline with an expired token. */
 export const LAST_USER_KEY = "lanima:last-user";
 
-/** Lists kept on the device so Matérias, Início, metas and Arquivos open offline (section 6). */
-const PERSISTED = new Set(["subjects", "topics", "assessments", "goals", "focus", "files", "summaries", "study"]);
+/** Lists kept on the device so Matérias, Início, metas, Arquivos and Extensão open offline (section 6). */
+const PERSISTED = new Set([
+  "subjects",
+  "topics",
+  "assessments",
+  "goals",
+  "focus",
+  "files",
+  "summaries",
+  "study",
+  "extension-projects",
+  "extension-tasks",
+  "extension-hours",
+  "extension-events",
+]);
 
 export function isPersistedKey(queryKey: readonly unknown[]): boolean {
   return PERSISTED.has(String(queryKey[0]));

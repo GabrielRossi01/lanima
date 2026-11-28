@@ -3,13 +3,55 @@ import {
   boardColumns,
   dueLabel,
   eventFormSchema,
+  eventTimeLabel,
   formatMinutes,
   hoursFormSchema,
   hoursProgress,
+  localParts,
   nextEvent,
   pickProject,
   projectFormSchema,
+  weekdayShort,
+  zonedIso,
 } from "@/lib/extension/model";
+import { projectHours } from "@/features/extension/hours-sheet";
+
+describe("projeto de extensão: horários em São Paulo", () => {
+  it("16h em São Paulo é 19h UTC, e volta igual", () => {
+    expect(zonedIso("2026-11-30", "16:00")).toBe("2026-11-30T19:00:00.000Z");
+    expect(localParts("2026-11-30T19:00:00.000Z")).toEqual({ day: "2026-11-30", time: "16:00" });
+    // Late at night there is already the next day in UTC.
+    expect(zonedIso("2026-11-30", "22:30")).toBe("2026-12-01T01:30:00.000Z");
+    expect(localParts("2026-12-01T01:30:00.000Z")).toEqual({ day: "2026-11-30", time: "22:30" });
+  });
+
+  it("o horário como na lista, e o dia da semana", () => {
+    expect(eventTimeLabel(zonedIso("2026-11-28", "08:00"), zonedIso("2026-11-28", "12:00"))).toBe("8h às 12h");
+    expect(eventTimeLabel(zonedIso("2026-11-30", "16:30"), null)).toBe("16h30");
+    expect(weekdayShort("2026-11-28")).toBe("sáb");
+    expect(weekdayShort("2026-11-30")).toBe("seg");
+  });
+});
+
+describe("projeto de extensão: horas na fila", () => {
+  it("somam com as do servidor, sem contar duas vezes a que já subiu", () => {
+    const server = [
+      { id: "a", project_id: "p", task_id: null, worked_on: "2026-11-21", minutes: 180, activity: "UBS" },
+      { id: "b", project_id: "outro", task_id: null, worked_on: "2026-11-22", minutes: 60, activity: "X" },
+    ] as never[];
+    const hours = (id: string, worked_on: string) => ({
+      id,
+      kind: "hours" as const,
+      createdAt: 1,
+      hours: { id, project_id: "p", task_id: null, worked_on, minutes: 210, activity: "Feira" },
+    });
+    const entries = projectHours(server, [hours("a", "2026-11-21"), hours("c", "2026-11-28")], "p");
+    expect(entries.map((e) => [e.id, e.queued])).toEqual([
+      ["c", true],
+      ["a", false],
+    ]);
+  });
+});
 
 describe("projeto de extensão: qual projeto abre", () => {
   const p = (id: string, created_at: string, archived_at: string | null = null) => ({ id, created_at, archived_at });

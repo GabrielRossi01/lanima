@@ -216,3 +216,54 @@ export const eventFormSchema = z
 export type EventForm = z.infer<typeof eventFormSchema>;
 
 export const captionSchema = z.string().trim().max(300, { error: "Use até 300 caracteres." });
+
+// ---------------------------------------------------------------------------------------------
+// Times of the schedule: typed and shown in São Paulo's time, whatever the device's zone.
+// ---------------------------------------------------------------------------------------------
+
+const ZONE = "America/Sao_Paulo";
+const zoneParts = new Intl.DateTimeFormat("en-CA", {
+  timeZone: ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** The day ("2026-11-28") and time ("16:30") of an instant in São Paulo. */
+export function localParts(iso: string): { day: IsoDate; time: string } {
+  const p = Object.fromEntries(zoneParts.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
+
+/** The instant of a day and time in São Paulo (its offset that day, should it ever change again). */
+export function zonedIso(day: IsoDate, time: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  const [h, min] = time.split(":").map(Number);
+  const guess = Date.UTC(y, m - 1, d, h, min);
+  // How São Paulo reads that instant tells its offset from UTC.
+  const seen = localParts(new Date(guess).toISOString());
+  const [sy, sm, sd] = seen.day.split("-").map(Number);
+  const [sh, smin] = seen.time.split(":").map(Number);
+  const offset = Date.UTC(sy, sm - 1, sd, sh, smin) - guess;
+  return new Date(guess - offset).toISOString();
+}
+
+/** "16h", "16h30", "8h às 12h". */
+export function eventTimeLabel(startsAt: string, endsAt: string | null): string {
+  const label = (iso: string) => {
+    const [h, m] = localParts(iso).time.split(":");
+    return m === "00" ? `${Number(h)}h` : `${Number(h)}h${m}`;
+  };
+  return endsAt ? `${label(startsAt)} às ${label(endsAt)}` : label(startsAt);
+}
+
+const WEEKDAYS_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+/** "sáb" for a day. */
+export function weekdayShort(day: IsoDate): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return WEEKDAYS_SHORT[new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay()];
+}

@@ -99,6 +99,22 @@ export interface NotebookImageRow {
   sent: boolean;
 }
 
+/**
+ * What the extension project made offline, in the field (section 7.8): hours (and, from the
+ * gallery, photos with their file). Each has its id from the device, so sending it twice is safe.
+ */
+export interface ExtensionOutboxRow {
+  userId: string;
+  id: string;
+  kind: "hours" | "photo";
+  /** The row to insert (validated when read: it may come from an older version of the app). */
+  row: unknown;
+  /** The photo's file. */
+  blob?: Blob;
+  /** Epoch ms, for the order of sending. */
+  createdAt: number;
+}
+
 type LocalDb = Dexie & {
   focusTimer: EntityTable<FocusTimerRow, "userId">;
   focusPrefs: EntityTable<FocusPrefsRow, "userId">;
@@ -108,6 +124,7 @@ type LocalDb = Dexie & {
   notebooks: Table<NotebookRow, [string, string]>;
   notebookPages: Table<NotebookPageRow, [string, string]>;
   notebookImages: Table<NotebookImageRow, [string, string]>;
+  extensionOutbox: Table<ExtensionOutboxRow, [string, string]>;
 };
 
 let db: LocalDb | null | undefined;
@@ -126,6 +143,7 @@ export function localDb(): LocalDb | null {
       notebookPages: "[userId+id], userId, [userId+notebookId]",
       notebookImages: "[userId+id], userId, [userId+pageId]",
     });
+    created.version(6).stores({ extensionOutbox: "[userId+id], userId" });
     db = created;
   }
   return db;

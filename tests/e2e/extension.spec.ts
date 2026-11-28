@@ -1,8 +1,17 @@
 import type { Locator, Page } from "@playwright/test";
 import { addDays, formatDate, todayIn } from "../../lib/dates/calendar";
-import { shortDay } from "../../lib/extension/model";
+import { shortDay, zonedIso } from "../../lib/extension/model";
 import { expect, test } from "./helpers/fixtures";
-import { projectsOf, seedEvents, seedHours, seedProject, seedTasks, serverBoard } from "./helpers/extension";
+import {
+  projectsOf,
+  seedEvents,
+  seedHours,
+  seedProject,
+  seedTasks,
+  serverBoard,
+  serverEvents,
+  serverHours,
+} from "./helpers/extension";
 import { describeHorizontalOverflow } from "./helpers/overflow";
 
 const today = () => todayIn(new Date());
@@ -275,5 +284,162 @@ test.describe("Projeto de extensão", () => {
     await expect(page.getByRole("heading", { name: "Seu projeto de extensão" })).toBeVisible();
     await expect.poll(() => projectsOf(account)).toEqual([]);
     await expect.poll(() => serverBoard(project.id)).toEqual([]);
+  });
+});
+
+test.describe("Horas de extensão", () => {
+  test("registrar no campo sem internet: fica na fila, conta no total, abre de novo offline e sobe quando a rede volta", async ({
+    page,
+    context,
+    account,
+    browserName,
+  }) => {
+    test.skip(
+      browserName !== "chromium",
+      "Precache do service worker verificado no Chromium (o WebKit do CI não o completa).",
+    );
+    const project = await seedProject(account, { name: "Hipertensão na comunidade", required_hours: 60 });
+    const [task] = await seedTasks(account, project.id, [{ title: "Aferição de pressão na feira", position: 1 }]);
+    await seedHours(account, project.id, [{ worked_on: addDays(today(), -7), minutes: 600, activity: "Visitas" }]);
+    await page.goto("/extensao");
+    const summary = page.getByRole("complementary", { name: "Resumo do projeto" });
+    await expect(summary.getByText("10h", { exact: true })).toBeVisible();
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30_000 });
+    await page.waitForFunction(async () => Boolean(await caches.match("/extensao")), null, { timeout: 30_000 });
+
+    await context.setOffline(true);
+    await summary.getByRole("button", { name: "Registrar horas" }).click();
+    const sheet = page.getByRole("dialog", { name: "Registrar horas" });
+    await expect(sheet.getByText("O registro fica guardado no aparelho")).toBeVisible();
+    await sheet.getByRole("button", { name: "Registrar", exact: true }).click();
+    await expect(sheet.getByText("Conte o que foi feito.")).toBeVisible();
+    await expect(sheet.getByText("Registre pelo menos 1 minuto.")).toBeVisible();
+    await sheet.getByLabel("Horas").fill("3");
+    await sheet.getByLabel("Minutos").fill("30");
+    // Picking the card fills in what was done.
+    await sheet.getByLabel("Tarefa do quadro (opcional)").selectOption({ label: task.title });
+    await expect(sheet.getByLabel("Atividade")).toHaveValue(task.title);
+    await sheet.getByRole("button", { name: "Registrar 3h30" }).click();
+    await expect(page.getByText("3h30 guardadas no aparelho")).toBeVisible();
+    await expect(summary.getByText("13h", { exact: true })).toBeVisible();
+    await expect(summary.getByText("1 registro na fila")).toBeVisible();
+    expect(await serverHours(project.id)).toHaveLength(1);
+
+    // Closed and opened again, still offline: it is still there.
+    await page.reload();
+    await expect(summary.getByText("13h", { exact: true })).toBeVisible();
+    await expect(summary.getByText("1 registro na fila")).toBeVisible();
+
+    await context.setOffline(false);
+    await expect
+      .poll(() => serverHours(project.id), { timeout: 20_000 })
+      .toMatchObject([
+        { minutes: 600, activity: "Visitas", task_id: null },
+        { minutes: 210, activity: task.title, task_id: task.id, worked_on: today() },
+      ]);
+    await expect(summary.getByText("1 registro na fila")).toHaveCount(0);
+    await expect(summary.getByText("13h", { exact: true })).toBeVisible();
+  });
+
+  test("ver todos os registros e excluir um", async ({ page, account }) => {
+    const project = await seedProject(account);
+    await seedHours(account, project.id, [
+      { worked_on: addDays(today(), -9), minutes: 120, activity: "Treinamento com a orientadora" },
+      { worked_on: addDays(today(), -2), minutes: 180, activity: "Visita à UBS do bairro" },
+    ]);
+    await page.goto("/extensao");
+    await page.getByRole("button", { name: "Registrar horas" }).click();
+    const sheet = page.getByRole("dialog", { name: "Registrar horas" });
+    await expect(sheet.getByRole("region", { name: "Últimos registros" })).toContainText("Visita à UBS do bairro");
+    await sheet.getByRole("button", { name: "Ver os 2 registros" }).click();
+
+    const all = page.getByRole("dialog", { name: "Horas registradas" });
+    await expect(all.getByText("5h no total · 60h exigidas")).toBeVisible();
+    await all.getByRole("button", { name: "Excluir 2h de “Treinamento com a orientadora”" }).click();
+    await expect(all.getByText("3h no total · 60h exigidas")).toBeVisible();
+    await expect
+      .poll(async () => (await serverHours(project.id)).map((h) => h.activity))
+      .toEqual(["Visita à UBS do bairro"]);
+  });
+});
+
+test.describe("Cronograma", () => {
+  // The schedule is in São Paulo's time even on a device set to another zone.
+  test.use({ timezoneId: "Asia/Tokyo" });
+
+  test("marcar, editar e excluir encontros; a linha de hoje e a entrega final", async ({ page, account }) => {
+    const due = addDays(today(), 17);
+    const project = await seedProject(account, { name: "Saúde na praça", due_date: due });
+    await seedTasks(account, project.id, [
+      { title: "Folder", position: 1 },
+      { title: "Relatório parcial", status: "feito", position: 1 },
+    ]);
+    await seedEvents(account, project.id, [
+      {
+        title: "Treinamento com a orientadora",
+        kind: "reuniao",
+        starts_at: zonedIso(addDays(today(), -10), "14:00"),
+      },
+    ]);
+    await page.goto("/extensao");
+    await page.getByRole("tab", { name: "Cronograma" }).click();
+    await expect(page.getByText("Entrega final do projeto")).toBeVisible();
+    const delivery = page.getByRole("complementary", { name: "Resumo do cronograma" });
+    await expect(delivery.getByText("17", { exact: true })).toBeVisible();
+    await expect(delivery.getByText("1 tarefa ainda não feita")).toBeVisible();
+
+    await page.getByRole("button", { name: "Novo encontro" }).click();
+    const sheet = page.getByRole("dialog", { name: "Novo encontro" });
+    await sheet.getByLabel("Nome").fill("Visita à UBS do bairro");
+    await sheet.getByRole("radio", { name: "Visita" }).click();
+    const day = addDays(today(), 2);
+    await sheet.getByLabel("Data").fill(formatDate(day));
+    await sheet.getByLabel("Início").fill("11:30");
+    await sheet.getByLabel("Fim (opcional)").fill("09:00");
+    await sheet.getByRole("button", { name: "Marcar" }).click();
+    await expect(sheet.getByText("O fim vem depois do começo.")).toBeVisible();
+    await sheet.getByLabel("Início").fill("09:00");
+    await sheet.getByLabel("Fim (opcional)").fill("11:30");
+    await sheet.getByLabel("Local (opcional)").fill("UBS Vila Nova");
+    await sheet.getByRole("button", { name: "Marcar" }).click();
+
+    const visit = page.getByRole("button", { name: /Visita à UBS do bairro/ });
+    await expect(visit).toContainText("9h às 11h30 · UBS Vila Nova");
+    await expect(visit).toContainText("Visita");
+    await expect
+      .poll(() => serverEvents(project.id))
+      .toMatchObject([
+        { title: "Treinamento com a orientadora" },
+        {
+          title: "Visita à UBS do bairro",
+          kind: "visita",
+          // 9h in São Paulo is 12h UTC.
+          starts_at: expect.stringContaining(`${day}T12:00:00`),
+          ends_at: expect.stringContaining(`${day}T14:30:00`),
+          place: "UBS Vila Nova",
+        },
+      ]);
+    // The "Hoje" line sits between what is done and what comes.
+    const order = await page
+      .locator("ol > li")
+      .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? el.textContent?.slice(0, 20)));
+    expect(order.indexOf("Hoje")).toBeGreaterThan(order.findIndex((t) => t?.includes("Treinamento")));
+    expect(order.indexOf("Hoje")).toBeLessThan(order.findIndex((t) => t?.includes("Visita")));
+
+    // Edit, then delete.
+    await visit.click();
+    const opened = page.getByRole("dialog", { name: "Encontro" });
+    await expect(opened.getByLabel("Início")).toHaveValue("09:00");
+    await opened.getByLabel("Início").fill("10:00");
+    await opened.getByRole("button", { name: "Salvar" }).click();
+    await expect(visit).toContainText("10h às 11h30");
+    await visit.click();
+    await page.getByRole("dialog", { name: "Encontro" }).getByRole("button", { name: "Excluir" }).click();
+    await expect(page.getByText("Encontro excluído", { exact: true })).toBeVisible();
+    await expect.poll(async () => (await serverEvents(project.id)).length).toBe(1);
+
+    // The board's side column shows the next one (none coming now).
+    await page.getByRole("tab", { name: "Quadro" }).click();
+    await expect(page.getByText("Nenhum encontro marcado.")).toBeVisible();
   });
 });

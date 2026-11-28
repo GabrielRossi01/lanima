@@ -2,7 +2,16 @@
 
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/auth-provider";
-import type { EventRow, HoursRow, ProjectForm, ProjectRow, TaskForm, TaskRow, TaskStatus } from "@/lib/extension/model";
+import type {
+  EventKind,
+  EventRow,
+  HoursRow,
+  ProjectForm,
+  ProjectRow,
+  TaskForm,
+  TaskRow,
+  TaskStatus,
+} from "@/lib/extension/model";
 import { getSupabase } from "@/lib/supabase/client";
 import { DataError } from "@/lib/supabase/errors";
 
@@ -253,5 +262,68 @@ export function useDeleteTask() {
     tasksKey(userId),
     (list, id) => list.filter((t) => t.id !== id),
     async (id) => check(await getSupabase().from("extension_tasks").delete().eq("id", id)),
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hours (registering goes through the device's queue: outbox.ts)
+// ---------------------------------------------------------------------------------------------
+
+export function useDeleteHours() {
+  const userId = useUserId();
+  return useOptimistic<string, HoursRow>(
+    hoursKey(userId),
+    (list, id) => list.filter((h) => h.id !== id),
+    async (id) => check(await getSupabase().from("extension_hours").delete().eq("id", id)),
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Schedule
+// ---------------------------------------------------------------------------------------------
+
+export interface EventInput {
+  title: string;
+  kind: EventKind;
+  starts_at: string;
+  ends_at: string | null;
+  place: string;
+  notes: string;
+}
+
+export function useSaveEvent() {
+  const userId = useUserId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, projectId, input }: { id?: string; projectId: string; input: EventInput }) => {
+      requireUser(userId);
+      const row = {
+        title: input.title,
+        kind: input.kind,
+        starts_at: input.starts_at,
+        ends_at: input.ends_at,
+        place: input.place.trim() || null,
+        notes: input.notes.trim() || null,
+      };
+      const table = getSupabase().from("extension_events");
+      return id
+        ? check(await table.update(row).eq("id", id).select().single())
+        : check(
+            await table
+              .insert({ ...row, project_id: projectId })
+              .select()
+              .single(),
+          );
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: eventsKey(userId) }),
+  });
+}
+
+export function useDeleteEvent() {
+  const userId = useUserId();
+  return useOptimistic<string, EventRow>(
+    eventsKey(userId),
+    (list, id) => list.filter((e) => e.id !== id),
+    async (id) => check(await getSupabase().from("extension_events").delete().eq("id", id)),
   );
 }

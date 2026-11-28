@@ -65,6 +65,26 @@ export async function serverBoard(projectId: string) {
   return data;
 }
 
+export async function serverHours(projectId: string) {
+  const { data, error } = await adminClient()
+    .from("extension_hours")
+    .select("id, task_id, worked_on, minutes, activity")
+    .eq("project_id", projectId)
+    .order("worked_on");
+  if (error) throw error;
+  return data;
+}
+
+export async function serverEvents(projectId: string) {
+  const { data, error } = await adminClient()
+    .from("extension_events")
+    .select("title, kind, starts_at, ends_at, place")
+    .eq("project_id", projectId)
+    .order("starts_at");
+  if (error) throw error;
+  return data;
+}
+
 export async function projectsOf(account: TestAccount) {
   const { data, error } = await adminClient()
     .from("extension_projects")

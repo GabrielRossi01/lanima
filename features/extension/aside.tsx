@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { APP_TIME_ZONE } from "@/lib/dates/greeting";
-import { hoursProgress, nextEvent, type EventRow, type HoursRow, type ProjectRow } from "@/lib/extension/model";
+import { hoursProgress, nextEvent, type EventRow, type ProjectRow } from "@/lib/extension/model";
 
 const meetingFormat = new Intl.DateTimeFormat("pt-BR", {
   weekday: "short",
@@ -24,17 +24,21 @@ export function meetingWhen(iso: string): string {
   return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${parts.day} ${month} · ${time}`;
 }
 
-/** "Horas de extensão: 32h de 60h exigidas", with the green bar (Extensao.html). */
+/**
+ * "Horas de extensão: 32h de 60h exigidas", with the green bar (Extensao.html). Hours waiting on
+ * this device count already, and say so.
+ */
 export function HoursCard({
   project,
-  hours,
+  entries,
   children,
 }: {
   project: ProjectRow;
-  hours: readonly HoursRow[];
+  entries: readonly { minutes: number; queued: boolean }[];
   children?: ReactNode;
 }) {
-  const minutes = hours.reduce((sum, h) => sum + h.minutes, 0);
+  const minutes = entries.reduce((sum, h) => sum + h.minutes, 0);
+  const waiting = entries.filter((h) => h.queued).length;
   const progress = hoursProgress(minutes, project.required_hours);
   return (
     <Card padding="compact" className="flex flex-col gap-2.5">
@@ -44,6 +48,11 @@ export function HoursCard({
         <span className="text-sm text-fg-2">de {progress.required}h exigidas</span>
       </div>
       <ProgressBar value={progress.percent} label="Horas de extensão feitas" tone="success" className="[&>div]:h-2" />
+      {waiting > 0 && (
+        <span role="status" className="text-xs text-fg-2">
+          {waiting === 1 ? "1 registro na fila" : `${waiting} registros na fila`}: sobe quando a internet voltar.
+        </span>
+      )}
       {children}
     </Card>
   );

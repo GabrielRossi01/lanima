@@ -4,7 +4,6 @@ import {
   Archive,
   ArchiveRestore,
   BriefcaseBusiness,
-  CalendarDays,
   Check,
   ChevronDown,
   FileText,
@@ -29,6 +28,7 @@ import {
   pickProject,
   shortDay,
   sortProjects,
+  type EventRow,
   type ProjectRow,
   type TaskRow,
   type TaskStatus,
@@ -38,9 +38,13 @@ import { useOnline } from "@/lib/hooks/use-online";
 import { errorTag, friendlyError } from "@/lib/supabase/errors";
 import { HoursCard, NextMeetingCard } from "./aside";
 import { Board } from "./board";
+import { EventSheet } from "./event-sheet";
+import { HoursSheet, projectHours } from "./hours-sheet";
+import { useOutbox } from "./outbox";
 import { chooseProject, loadChosenProject, useChosenProject } from "./prefs";
 import { ProjectFormSheet } from "./project-form-sheet";
 import { useArchiveProject, useDeleteProject, useEvents, useHours, useProjects, useTasks } from "./queries";
+import { ScheduleTab } from "./schedule-tab";
 import { TaskSheet } from "./task-sheet";
 
 const TABS = [
@@ -68,6 +72,9 @@ export function ExtensionView() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [taskEditing, setTaskEditing] = useState<TaskEditing>(null);
+  const [registering, setRegistering] = useState(false);
+  const [eventEditing, setEventEditing] = useState<{ event: EventRow | null } | null>(null);
+  const queue = useOutbox((s) => s.items);
   const archive = useArchiveProject();
   const remove = useDeleteProject();
 
@@ -130,6 +137,8 @@ export function ExtensionView() {
 
   const own = (rows: readonly { project_id: string }[]) => rows.filter((r) => r.project_id === project.id);
   const projectTasks = own(tasks.data!) as TaskRow[];
+  const projectEvents = own(events.data!) as EventRow[];
+  const entries = projectHours(hours.data!, queue, project.id);
   const subtitle = [
     project.advisor && `Orientação: ${project.advisor}`,
     project.due_date && `entrega final em ${shortDay(project.due_date)}`,
@@ -161,6 +170,11 @@ export function ExtensionView() {
               Nova tarefa
             </Button>
           )}
+          {tab === "cronograma" && (
+            <Button icon={Plus} onClick={() => setEventEditing({ event: null })} disabled={!online}>
+              Novo encontro
+            </Button>
+          )}
           <IconButton icon={MoreHorizontal} label="Mais ações do projeto" onClick={() => setMenuOpen(true)} />
         </div>
       </header>
@@ -189,8 +203,12 @@ export function ExtensionView() {
               aria-label="Resumo do projeto"
               className="grid min-w-0 grid-cols-1 content-start gap-4 md:grid-cols-2 xl:grid-cols-1"
             >
-              <HoursCard project={project} hours={own(hours.data!) as typeof hours.data} />
-              <NextMeetingCard events={own(events.data!) as typeof events.data} now={now!} />
+              <HoursCard project={project} entries={entries}>
+                <Button variant="secondary" size="s" icon={Plus} onClick={() => setRegistering(true)}>
+                  Registrar horas
+                </Button>
+              </HoursCard>
+              <NextMeetingCard events={projectEvents} now={now!} />
             </aside>
           </div>
         </TabPanel>
@@ -198,12 +216,38 @@ export function ExtensionView() {
           <EmptyState icon={Images} title="Galeria" description="As fotos do projeto chegam no próximo passo." />
         </TabPanel>
         <TabPanel value="cronograma">
-          <EmptyState icon={CalendarDays} title="Cronograma" description="Os encontros chegam no próximo passo." />
+          <ScheduleTab
+            project={project}
+            events={projectEvents}
+            tasks={projectTasks}
+            now={now!}
+            today={today!}
+            online={online}
+            onOpen={(event) => setEventEditing({ event })}
+            onNew={() => setEventEditing({ event: null })}
+          />
         </TabPanel>
         <TabPanel value="documentos">
           <EmptyState icon={FileText} title="Documentos" description="Os documentos chegam no próximo passo." />
         </TabPanel>
       </Tabs>
+
+      <HoursSheet
+        open={registering}
+        onClose={() => setRegistering(false)}
+        project={project}
+        tasks={projectTasks}
+        entries={entries}
+        today={today!}
+      />
+
+      <EventSheet
+        open={eventEditing !== null}
+        onClose={() => setEventEditing(null)}
+        projectId={project.id}
+        today={today!}
+        event={eventEditing?.event}
+      />
 
       <TaskSheet
         open={taskEditing !== null}

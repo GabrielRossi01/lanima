@@ -28,6 +28,10 @@ describe("cópia das listas no aparelho", () => {
     expect(isPersistedKey(["subjects", "u"])).toBe(true);
     expect(isPersistedKey(["goals", "u", "2026-11-10", "2026-11-29"])).toBe(true);
     expect(isPersistedKey(["profile", "u"])).toBe(false);
+    // The extension project opens offline, in the field.
+    for (const key of ["extension-projects", "extension-tasks", "extension-hours", "extension-events"]) {
+      expect(isPersistedKey([key, "u"])).toBe(true);
+    }
   });
 });
 
