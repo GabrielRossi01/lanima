@@ -3,6 +3,48 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      activity_events: {
+        Row: {
+          created_at: string;
+          day: string;
+          group_id: string;
+          id: string;
+          kind: string;
+          payload: NonNullable<Json>;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          day: string;
+          group_id: string;
+          id?: string;
+          kind: string;
+          payload?: NonNullable<Json>;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          day?: string;
+          group_id?: string;
+          id?: string;
+          kind?: string;
+          payload?: NonNullable<Json>;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "activity_events_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "groups";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       ai_limits: {
         Row: {
           app_daily_requests: number;
@@ -701,6 +743,77 @@ export type Database = {
           },
         ];
       };
+      group_join_failures: {
+        Row: {
+          at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          at?: string;
+          user_id: string;
+        };
+        Update: {
+          at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      group_members: {
+        Row: {
+          group_id: string;
+          joined_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          group_id: string;
+          joined_at?: string;
+          user_id: string;
+        };
+        Update: {
+          group_id?: string;
+          joined_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_members_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "groups";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      groups: {
+        Row: {
+          admin_id: string | null;
+          created_at: string;
+          id: string;
+          invite_code: string;
+          name: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          admin_id?: string | null;
+          created_at?: string;
+          id?: string;
+          invite_code: string;
+          name: string;
+          updated_at?: string;
+        };
+        Update: {
+          admin_id?: string | null;
+          created_at?: string;
+          id?: string;
+          invite_code?: string;
+          name?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       notebook_images: {
         Row: {
           created_at: string;
@@ -1270,6 +1383,84 @@ export type Database = {
         };
         Returns: boolean;
       };
+      clean_invite_code: { Args: { p_code: string }; Returns: string };
+      create_group: {
+        Args: { p_name: string };
+        Returns: {
+          id: string;
+          invite_code: string;
+          name: string;
+        }[];
+      };
+      current_streak: { Args: { p_day: string; p_user: string }; Returns: number };
+      group_activity: {
+        Args: { p_limit?: number };
+        Returns: {
+          at: string;
+          avatar_path: string;
+          id: string;
+          is_me: boolean;
+          kind: string;
+          name: string;
+          payload: Json;
+          user_id: string;
+        }[];
+      };
+      group_leaderboard: {
+        Args: { p_group: string; p_period: string };
+        Returns: {
+          avatar_path: string;
+          focus_minutes: number;
+          goals: number;
+          hidden: boolean;
+          is_me: boolean;
+          name: string;
+          points: number;
+          streak: number;
+          tests: number;
+          user_id: string;
+        }[];
+      };
+      group_preview: {
+        Args: { p_code: string };
+        Returns: {
+          initials: string[];
+          member_count: number;
+          name: string;
+        }[];
+      };
+      join_group: { Args: { p_code: string; p_switch?: boolean }; Returns: string };
+      leave_group: { Args: Record<PropertyKey, never>; Returns: undefined };
+      my_group: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          id: string;
+          invite_code: string;
+          is_admin: boolean;
+          member_count: number;
+          name: string;
+        }[];
+      };
+      my_group_id: { Args: Record<PropertyKey, never>; Returns: string };
+      my_group_members: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          avatar_path: string;
+          is_admin: boolean;
+          is_me: boolean;
+          joined_at: string;
+          name: string;
+          user_id: string;
+        }[];
+      };
+      new_invite_code: { Args: { p_name: string }; Returns: string };
+      ranking_period_start: { Args: { p_period: string; p_today: string }; Returns: string };
+      refresh_goals_event: { Args: { p_day: string; p_user: string }; Returns: undefined };
+      refresh_streak_event: { Args: { p_day: string; p_user: string }; Returns: undefined };
+      remove_group_member: { Args: { p_user: string }; Returns: undefined };
+      rename_group: { Args: { p_name: string }; Returns: undefined };
+      renew_invite_code: { Args: Record<PropertyKey, never>; Returns: string };
+      require_group_admin: { Args: Record<PropertyKey, never>; Returns: string };
       save_extraction: {
         Args: {
           p_chunks: Json;
@@ -1304,7 +1495,15 @@ export type Database = {
           saved_version: number;
         }[];
       };
+      shows_in_ranking: { Args: { p_user: string }; Returns: boolean };
+      sp_day: { Args: { p_at: string }; Returns: string };
       storage_used: { Args: Record<PropertyKey, never>; Returns: number };
+      streak_days: {
+        Args: { p_from: string; p_to: string; p_user: string };
+        Returns: {
+          day: string;
+        }[];
+      };
     };
     Enums: {
       [_ in never]: never;
