@@ -1,8 +1,10 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/features/auth/auth-provider";
 import {
+  type ActivityRow,
   groupErrorMessage,
   type GroupMember,
   type LeaderboardRow,
@@ -11,6 +13,9 @@ import {
 } from "@/lib/groups/model";
 import { getSupabase } from "@/lib/supabase/client";
 import { DataError, friendlyError } from "@/lib/supabase/errors";
+import type { Database } from "@/lib/supabase/database.types";
+
+type Functions = Database["public"]["Functions"];
 
 /**
  * The study group (section 7.10): everything comes from the database's functions, which return
@@ -21,6 +26,45 @@ export const groupKey = (userId: string | undefined) => ["group", userId] as con
 export const membersKey = (userId: string | undefined) => ["group-members", userId] as const;
 export const rankingKey = (userId: string | undefined, groupId: string, period: Period) =>
   ["group-ranking", userId, groupId, period] as const;
+export const activityKey = (userId: string | undefined) => ["group-activity", userId] as const;
+
+type GroupPreview = Functions["group_preview"]["Returns"][number];
+export type PreviewState =
+  { status: "loading" } | { status: "failed" } | { status: "done"; group: GroupPreview | null };
+
+/**
+ * The invite page: the group's name and size (signed out too), and initials when signed in. Read
+ * once, outside the query cache: signed out, AuthProvider clears that cache (once the session is
+ * known and once the saved lists are restored), and a read caught in it never finished.
+ */
+export function useGroupPreview(code: string, ready: boolean, signedIn: boolean, attempt: number) {
+  const key = `${code}|${signedIn}|${attempt}`;
+  const [result, setResult] = useState<{ key: string; state: PreviewState } | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    let live = true;
+    void getSupabase()
+      .rpc("group_preview", { p_code: code })
+      .then(({ data, error }) => {
+        if (!live) return;
+        setResult({ key, state: error ? { status: "failed" } : { status: "done", group: data?.[0] ?? null } });
+      });
+    return () => {
+      live = false;
+    };
+  }, [code, ready, key]);
+  return result?.key === key ? result.state : ({ status: "loading" } as const);
+}
+
+/** The group's feed, newest first. */
+export function useGroupActivity(enabled: boolean) {
+  const userId = useAuth().user?.id;
+  return useQuery({
+    queryKey: activityKey(userId),
+    enabled: Boolean(userId) && enabled,
+    queryFn: async (): Promise<ActivityRow[]> => check(await getSupabase().rpc("group_activity", { p_limit: 20 })),
+  });
+}
 
 function check<T>(result: { data: T | null; error: { message: string; code?: string } | null; status: number }): T {
   if (result.error) throw new DataError(result.error.message, { status: result.status, code: result.error.code });

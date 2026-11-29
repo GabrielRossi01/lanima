@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { formatPoints, type LeaderboardRow } from "@/lib/groups/model";
 import { MemberAvatar } from "./group-sheet";
 import { useLeaderboard, useMyGroup } from "./queries";
+import { useGroupLive } from "./use-group-live";
 
 /** The lines Início shows: the top 3 and, when she is further down, her own. */
 export function miniRanking(rows: readonly LeaderboardRow[]): { row: LeaderboardRow; position: number }[] {
@@ -20,6 +21,7 @@ export function miniRanking(rows: readonly LeaderboardRow[]): { row: Leaderboard
 export function HomeRanking() {
   const group = useMyGroup();
   const ranking = useLeaderboard(group.data?.id, "semana");
+  useGroupLive(group.data?.id);
 
   if (group.data === null) {
     return (

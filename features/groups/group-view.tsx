@@ -9,11 +9,13 @@ import { IconButton } from "@/components/ui/icon-button";
 import type { MyGroup, Period } from "@/lib/groups/model";
 import { useOnline } from "@/lib/hooks/use-online";
 import { errorTag } from "@/lib/supabase/errors";
+import { ActivityFeed } from "./activity-feed";
 import { GroupSheet } from "./group-sheet";
 import { copyText, shareInvite } from "./invite";
 import { NoGroup, PointRules } from "./no-group";
 import { useLeaderboard, useMyGroup } from "./queries";
 import { Ranking } from "./ranking";
+import { useGroupLive } from "./use-group-live";
 
 /** "Convidar para o grupo": the code with "Copiar" and "Compartilhar link" (Ranking.html). */
 function InviteCard({ group }: { group: MyGroup }) {
@@ -48,6 +50,8 @@ export function GroupView() {
   const group = useMyGroup();
   const [period, setPeriod] = useState<Period>("semana");
   const ranking = useLeaderboard(group.data?.id, period);
+  // Live: when someone of the group scores (or comes and goes), the screen reads it again.
+  useGroupLive(group.data?.id);
   const [managing, setManaging] = useState(false);
 
   if (group.isPending) {
@@ -113,6 +117,8 @@ export function GroupView() {
             <p className="type-caption m-0 text-fg-2">O grupo vê só o progresso, nunca suas notas ou arquivos.</p>
           </Card>
           <InviteCard group={mine} />
+          {/* Below the two cards before 1280 px: the whole width, not half of it. */}
+          <ActivityFeed className="md:col-span-2 xl:col-span-1" />
         </aside>
       </div>
       <GroupSheet open={managing} onClose={() => setManaging(false)} group={mine} />

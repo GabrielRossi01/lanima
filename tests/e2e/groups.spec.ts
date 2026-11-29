@@ -1,4 +1,5 @@
-import type { Page } from "@playwright/test";
+import { test as base, type Page } from "@playwright/test";
+import { createAccount, signIn } from "./helpers/accounts";
 import { expect, test } from "./helpers/fixtures";
 import {
   classmate,
@@ -206,5 +207,109 @@ test.describe("Ranking", () => {
     await expect
       .poll(() => lineNames(page, "Pódio"))
       .toEqual([expect.stringContaining("Ana"), expect.stringContaining("Você · Maria")]);
+  });
+});
+
+test.describe("Convite e atividade", () => {
+  base("convite aberto sem sessão: mostra o grupo e, depois de entrar, volta para ele", async ({ page }) => {
+    const group = await seedGroup("Monitoria de Anatomia", [await classmate("Ana"), await classmate("Bia")]);
+    const maria = await createAccount();
+    const invite = `/entrar/${group.invite_code}`;
+
+    // The link as someone typed it: lower case.
+    await page.goto(`/entrar/${group.invite_code.toLowerCase()}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Monitoria de Anatomia" })).toBeVisible();
+    await expect(page.getByText("2 participantes")).toBeVisible();
+    await expect(page.getByText(group.invite_code, { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Criar conta" })).toHaveAttribute(
+      "href",
+      `/criar-conta?proxima=${encodeURIComponent(invite)}`,
+    );
+    await expect(page.getByRole("link", { name: "Já tenho conta" })).toHaveAttribute(
+      "href",
+      `/entrar?proxima=${encodeURIComponent(invite)}`,
+    );
+    await expectNoHorizontalScroll(page, "convite sem sessão");
+
+    // Signing in (as the e-mail's link does) comes back to the invite.
+    await signIn(page, maria, invite);
+    await page.getByRole("button", { name: "Entrar no grupo" }).click();
+    await expect(page).toHaveURL(/\/grupo$/);
+    await expect(page.getByText("Monitoria de Anatomia · 3 participantes")).toBeVisible();
+    expect((await groupOf(maria))?.id).toBe(group.id);
+  });
+
+  test("convite com sessão: o próprio grupo, um código velho e a troca de grupo, avisada", async ({
+    page,
+    account,
+  }) => {
+    const mine = await seedGroup("Bio 3º semestre", [await classmate("Ana"), account]);
+    const other = await seedGroup("Monitoria de Anatomia", [await classmate("Bia")]);
+
+    await page.goto(`/entrar/${mine.invite_code}`);
+    await expect(page.getByText("Você já está neste grupo.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Abrir o grupo" })).toBeVisible();
+
+    await page.goto("/entrar/ZZZ-999");
+    await expect(page.getByRole("heading", { name: "Este convite não vale mais" })).toBeVisible();
+
+    await page.goto(`/entrar/${other.invite_code}`);
+    await expect(page.getByText("Você já está no grupo “Bio 3º semestre”")).toBeVisible();
+    await expectNoHorizontalScroll(page, "convite trocando de grupo");
+    await page.getByRole("button", { name: "Trocar de grupo" }).click();
+    await expect(page).toHaveURL(/\/grupo$/);
+    await expect(page.getByText("Monitoria de Anatomia · 2 participantes")).toBeVisible();
+    expect((await groupOf(account))?.id).toBe(other.id);
+    // The group she left goes on with Ana.
+    expect(await groupExists(mine.id)).toBe(true);
+  });
+
+  base("convite antes do cadastro: o código já vem preenchido no fim do onboarding", async ({ page }) => {
+    const group = await seedGroup("Bio 3º semestre", [await classmate("Ana")]);
+    const caio = await createAccount({ onboarded: false });
+    const invite = `/entrar/${group.invite_code}`;
+    await page.goto(invite);
+    await expect(page.getByRole("heading", { level: 1, name: "Bio 3º semestre" })).toBeVisible();
+
+    await signIn(page, caio, invite);
+    await page.getByRole("link", { name: "Continuar o cadastro" }).click();
+    await page.getByRole("button", { name: "Começar" }).click();
+    await page.getByLabel("Como prefere que te chamem?").fill("Caio");
+    await page.getByLabel("Semestre").selectOption("3");
+    await page.getByRole("button", { name: "Bioquímica" }).click();
+    await page.getByRole("button", { name: "Continuar" }).click();
+
+    const code = page.getByLabel("Código do grupo de estudos (opcional)");
+    await expect(code).toHaveValue(group.invite_code);
+    await code.fill("ab");
+    await page.getByRole("button", { name: "Concluir" }).click();
+    await expect(page.getByText("O código tem 3 letras e 3 letras ou números")).toBeVisible();
+    await code.fill(group.invite_code);
+    await page.getByRole("button", { name: "Concluir" }).click();
+
+    // iOS shows the install steps at the end; Android without a prompt goes straight on.
+    const install = page.getByRole("dialog", { name: "Instalar o Lanima" });
+    await expect(install.or(page.getByRole("heading", { level: 1, name: /, Caio$/ }))).toBeVisible();
+    if (await install.isVisible()) await install.getByRole("button", { name: "Entendi" }).click();
+    await expect(page).toHaveURL(/\/inicio$/);
+    expect((await groupOf(caio))?.id).toBe(group.id);
+    await expect(page.getByRole("list", { name: "Ranking da semana" })).toContainText("Você");
+  });
+
+  test("a atividade do grupo e o ranking se atualizam sozinhos", async ({ page, account }) => {
+    const ana = await classmate("Ana");
+    await seedGroup("Bio 3º semestre", [ana, account]);
+    await page.goto("/grupo");
+    const feed = page.getByRole("list", { name: "Atividade do grupo" });
+    await expect(feed).toContainText("Ana entrou no grupo");
+    await expect(feed).toContainText("Você entrou no grupo");
+    await expect(page.getByRole("list", { name: "Pódio" })).toContainText("0 pts");
+
+    // Ana studies on her phone; this screen is not reloaded. Realtime + the 1.5 s debounce: the
+    // wait covers that path, it is not a retry.
+    await seedFocus(ana, 60);
+    await expect(feed).toContainText("Ana fez 1h de foco", { timeout: 10_000 });
+    await expect(page.getByRole("list", { name: "Pódio" })).toContainText("13 pts");
+    await expect(page.getByRole("list", { name: "Pódio" }).getByRole("listitem").nth(1)).toContainText("Ana");
   });
 });

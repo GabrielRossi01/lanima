@@ -2,7 +2,7 @@
 
 Planner de estudos de Biomedicina, instalável como app (PWA) no Galaxy Tab, no iPad, em celulares e no computador. Custo zero: Vercel Hobby + Supabase Free + planos gratuitos de IA.
 
-> **Estado atual: Fase 8 concluída (Projeto de extensão: vários projetos, quadro com arrastar e soltar por toque, caneta, mouse e teclado; horas de extensão; galeria com visualizador; cronograma; documentos ligados a Arquivos; horas e fotos registradas sem internet, que sobem depois; relatório em PDF; busca e próximo encontro no Início).** Fase 7: Caderno (escrita com S Pen, Apple Pencil ou dedo, com pressão e rejeição da palma; selecionar, caneta e lápis com 6 cores, marca-texto com 5, borracha, caixas de texto e imagens; páginas, zoom e miniaturas; tudo offline e sincronizado; "Usar no resumo", PDF vetorial, compartilhar e "Salvar no caderno"). Fase 6: Resumos e testes (resumo em tópicos editável com as fontes, banco de questões, teste em 3 passos, modos treino e prova, resultado por tópico e nível, testes offline e PDFs). Fase 5: Arquivos com envio, fotos comprimidas, 250 MB por conta, leitura do texto no aparelho de PDF, Word, slides e fotos com OCR, prévia por página. Fase 4: modo foco com cronômetro, temas, sons, tela acesa, aviso do fim e registro das sessões. Fase 3: Matérias com cor, ícone e aulas da semana, conteúdo do plano de ensino (importar, marcar, reordenar), avaliações com contagem regressiva, metas do dia com as atrasadas no topo, Início com métricas, busca e próxima prova. Fase 2: login por e-mail (link e código) ou Google, onboarding e perfil. Fase 1: sistema visual, AppShell, temas e PWA. As próximas fases estão em `PROMPT_CLAUDE_CODE.md`, seção 10.
+> **Estado atual: Fase 9 concluída (Grupo e ranking: criar ou entrar num grupo com código ou link, administrar e sair; pódio e ranking por semana, mês e semestre; atividade do grupo ao vivo; ranking da semana no Início; "Aparecer no ranking" no Perfil; o grupo vê só o progresso, nunca notas ou arquivos).** Fase 8: Projeto de extensão (vários projetos, quadro com arrastar e soltar por toque, caneta, mouse e teclado; horas de extensão; galeria com visualizador; cronograma; documentos ligados a Arquivos; horas e fotos registradas sem internet, que sobem depois; relatório em PDF; busca e próximo encontro no Início). Fase 7: Caderno (escrita com S Pen, Apple Pencil ou dedo, com pressão e rejeição da palma; selecionar, caneta e lápis com 6 cores, marca-texto com 5, borracha, caixas de texto e imagens; páginas, zoom e miniaturas; tudo offline e sincronizado; "Usar no resumo", PDF vetorial, compartilhar e "Salvar no caderno"). Fase 6: Resumos e testes (resumo em tópicos editável com as fontes, banco de questões, teste em 3 passos, modos treino e prova, resultado por tópico e nível, testes offline e PDFs). Fase 5: Arquivos com envio, fotos comprimidas, 250 MB por conta, leitura do texto no aparelho de PDF, Word, slides e fotos com OCR, prévia por página. Fase 4: modo foco com cronômetro, temas, sons, tela acesa, aviso do fim e registro das sessões. Fase 3: Matérias com cor, ícone e aulas da semana, conteúdo do plano de ensino (importar, marcar, reordenar), avaliações com contagem regressiva, metas do dia com as atrasadas no topo, Início com métricas, busca e próxima prova. Fase 2: login por e-mail (link e código) ou Google, onboarding e perfil. Fase 1: sistema visual, AppShell, temas e PWA. As próximas fases estão em `PROMPT_CLAUDE_CODE.md`, seção 10.
 
 ## Rodar no computador
 
@@ -339,6 +339,36 @@ O template do Next 16.4 vem com `cacheComponents` e `partialPrefetching` ligados
 - **Relatório em PDF** (`lib/extension/report.ts`): feito no aparelho com o mesmo escritor dos PDFs de resumo (Fraunces + DM Sans): horas em tabela com o total, tarefas concluídas com a data e as fotos com legenda, duas por linha. Funciona offline; uma foto que nunca foi aberta neste aparelho fica de fora sem internet, e o relatório diz quantas. Baixar ou compartilhar pela folha do sistema.
 - **Layout:** no Galaxy Tab deitado (1024 px) o resumo (horas, galeria e próximo encontro) fica embaixo do quadro; ao lado só a partir de 1280 px, onde as três colunas ainda têm espaço.
 - **Busca e Início:** a busca encontra projetos, tarefas (inclusive as anotações) e encontros, e abre o projeto na aba certa (`/extensao?projeto=…&aba=…`). O Início mostra o próximo encontro dos projetos em uso.
+
+## Decisões técnicas da Fase 9 (grupo e ranking)
+
+- **Banco** (`supabase/migrations/20261129000001_groups_ranking.sql`): `groups` (nome, código `BIO-4K2`, quem administra), `group_members` (uma pessoa, um grupo; até 30), `group_join_failures` e `activity_events`. Testes em `supabase/tests/phase9.test.sql`.
+- **Privacidade:**
+  - o grupo nunca lê as tabelas de ninguém: tudo o que ele vê passa por funções `security definer` com colunas fixas (`group_leaderboard`, `group_activity`, `my_group_members`, `group_preview`);
+  - o grupo vê pontos, horas de foco, metas e testes concluídos e a sequência; nunca o título de uma meta, a nota de um teste, anotações ou arquivos;
+  - "Aparecer no ranking" desligado tira a pessoa do ranking e da atividade, para todo mundo do grupo.
+- **Pontos** (Semana a partir de segunda, Mês, Semestre fev–jul e ago–jan, no fuso de São Paulo):
+  - 1 h de foco +10 (até 12 h por dia);
+  - meta concluída +5 (até 10 por dia);
+  - teste concluído +5, mais 3 com 70% ou mais;
+  - dia de sequência +3.
+- **Administração:**
+  - quem cria administra: muda o nome, gera um código novo (o antigo deixa de valer) e remove pessoas;
+  - se sair, quem está há mais tempo assume;
+  - o último a sair apaga o grupo.
+- **Códigos:** digitados de qualquer jeito (`bio 4k2` vira `BIO-4K2`); dez códigos errados em uma hora bloqueiam novas tentativas por um tempo.
+- **Convite por link** (`/entrar/BIO-4K2`):
+  - mostra o grupo mesmo sem conta;
+  - quem já tem conta entra e volta ao convite;
+  - quem cria a conta encontra o código já preenchido no último passo do onboarding (guardado no aparelho);
+  - quem já está em outro grupo é avisado antes de trocar;
+  - a prévia do convite é lida fora do cache de consultas, porque sem sessão o app limpa esse cache.
+- **Ao vivo:**
+  - o servidor escreve `activity_events` para cada foco, meta, teste, sequência e entrada;
+  - o app escuta só essa tabela e `group_members` pelo Supabase Realtime, filtrados pelo grupo, e relê ranking e atividade 1,5 s depois de uma leva de mudanças;
+  - relê também quando a inscrição fica pronta, para cobrir o que aconteceu antes dela.
+- **Sem internet:** o ranking, as pessoas e a atividade ficam no cache persistido e a tela avisa que mostra os pontos de quando você esteve online. Criar, entrar e sair precisam de internet.
+- **Publicar:** rode `npx supabase db push --remote`. O Realtime já vem ligado no projeto hospedado; a migração põe as duas tabelas na publicação `supabase_realtime`.
 
 ## Estrutura
 

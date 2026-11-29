@@ -6,6 +6,8 @@ export const DEFAULT_AFTER_SIGN_IN = "/inicio";
  */
 export function safeNextPath(raw: string | null | undefined): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return DEFAULT_AFTER_SIGN_IN;
+  // A group's invite (/entrar/BIO-4K2) is where she wants to go back to: it shows signed in too.
+  if (/^\/entrar\/[A-Za-z0-9-]{1,16}$/.test(raw)) return raw;
   if (["/entrar", "/criar-conta", "/callback"].some((path) => raw.startsWith(path))) return DEFAULT_AFTER_SIGN_IN;
   return raw;
 }

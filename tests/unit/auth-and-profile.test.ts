@@ -85,6 +85,13 @@ describe("safeNextPath", () => {
   it("não volta para a tela de entrar nem para o callback", () => {
     expect(safeNextPath("/entrar")).toBe(DEFAULT_AFTER_SIGN_IN);
     expect(safeNextPath("/callback?code=x")).toBe(DEFAULT_AFTER_SIGN_IN);
+    expect(safeNextPath("/entrar?proxima=/entrar")).toBe(DEFAULT_AFTER_SIGN_IN);
+  });
+
+  it("volta para o convite de um grupo", () => {
+    expect(safeNextPath("/entrar/BIO-4K2")).toBe("/entrar/BIO-4K2");
+    expect(safeNextPath("/entrar/BIO-4K2/x")).toBe(DEFAULT_AFTER_SIGN_IN);
+    expect(safeNextPath("/entrar/BIO-4K2?proxima=//evil.com")).toBe(DEFAULT_AFTER_SIGN_IN);
   });
 });
 
