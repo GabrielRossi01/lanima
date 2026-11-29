@@ -1,0 +1,108 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./helpers/fixtures";
+import { classmate, groupExists, groupOf, seedGroup } from "./helpers/groups";
+import { describeHorizontalOverflow } from "./helpers/overflow";
+
+async function expectNoHorizontalScroll(page: Page, label: string) {
+  const { overflow, report } = await page.evaluate(describeHorizontalOverflow);
+  expect(overflow, `${label}: ${overflow}px de rolagem horizontal${report}`).toBeLessThanOrEqual(0);
+}
+
+test.describe("Grupo", () => {
+  test("criar um grupo, administrar (nome, código novo) e sair: o grupo vazio some", async ({
+    page,
+    account,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/grupo");
+    await expect(page.getByRole("heading", { name: "Criar um grupo" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "O que o grupo vê" })).toBeVisible();
+    await expectNoHorizontalScroll(page, "/grupo sem grupo");
+
+    await page.getByRole("button", { name: "Criar grupo" }).click();
+    await expect(page.getByText("Dê um nome para o grupo.")).toBeVisible();
+    await page.getByLabel("Nome do grupo").fill("Biomedicina 3º semestre");
+    await page.getByRole("button", { name: "Criar grupo" }).click();
+    await expect(page.getByText("Biomedicina 3º semestre · 1 participante")).toBeVisible();
+    const created = (await groupOf(account))!;
+    expect(created.invite_code).toMatch(/^BIO-[A-Z2-9]{3}$/);
+    expect(created.admin_id).toBe(account.id);
+
+    await page.getByRole("button", { name: "Grupo", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Grupo" });
+    await expect(sheet.getByText("Você administra este grupo.")).toBeVisible();
+    await expect(sheet.getByText(created.invite_code)).toBeVisible();
+    await sheet.getByRole("button", { name: "Copiar código" }).click();
+    await expect(page.getByText("Código copiado", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(created.invite_code);
+
+    await sheet.getByLabel("Nome do grupo").fill("Bio · turma B");
+    await sheet.getByRole("button", { name: "Salvar" }).click();
+    await expect(page.getByText("Nome do grupo salvo")).toBeVisible();
+    await expect(page.getByText("Bio · turma B · 1 participante")).toBeVisible();
+
+    await sheet.getByRole("button", { name: "Gerar código novo" }).click();
+    await page
+      .getByRole("dialog", { name: "Gerar um código novo?" })
+      .getByRole("button", { name: "Gerar código" })
+      .click();
+    await expect(page.getByText("Código novo", { exact: true })).toBeVisible();
+    await expect.poll(async () => (await groupOf(account))?.invite_code).not.toBe(created.invite_code);
+
+    await sheet.getByRole("button", { name: "Sair do grupo" }).click();
+    await page.getByRole("dialog", { name: "Sair do grupo?" }).getByRole("button", { name: "Sair do grupo" }).click();
+    await expect(page.getByRole("heading", { name: "Criar um grupo" })).toBeVisible();
+    // The last one out takes the group away.
+    await expect.poll(() => groupExists(created.id)).toBe(false);
+  });
+
+  test("entrar com o código digitado de qualquer jeito; quem não administra só vê as pessoas e sai", async ({
+    page,
+    account,
+  }) => {
+    const ana = await classmate("Ana");
+    const group = await seedGroup("Monitoria de Anatomia", [ana]);
+    await page.goto("/grupo");
+
+    const code = page.getByLabel("Código do grupo");
+    await code.fill("zzz999");
+    await expect(code).toHaveValue("ZZZ-999");
+    await page.getByRole("button", { name: "Entrar no grupo" }).click();
+    await expect(page.getByText("Nenhum grupo com este código.")).toBeVisible();
+
+    await code.fill(group.invite_code.toLowerCase().replace("-", " "));
+    await expect(code).toHaveValue(group.invite_code);
+    await page.getByRole("button", { name: "Entrar no grupo" }).click();
+    await expect(page.getByText("Monitoria de Anatomia · 2 participantes")).toBeVisible();
+    expect((await groupOf(account))?.id).toBe(group.id);
+
+    await page.getByRole("button", { name: "Grupo", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Grupo" });
+    await expect(sheet.getByText("Administrado por Ana.")).toBeVisible();
+    await expect(sheet.getByRole("region", { name: "Participantes" })).toContainText("Ana");
+    await expect(sheet.getByRole("region", { name: "Participantes" })).toContainText("Você");
+    await expect(sheet.getByLabel("Nome do grupo")).toHaveCount(0);
+    await expect(sheet.getByRole("button", { name: /^Remover/ })).toHaveCount(0);
+
+    await sheet.getByRole("button", { name: "Sair do grupo" }).click();
+    await page.getByRole("dialog", { name: "Sair do grupo?" }).getByRole("button", { name: "Sair do grupo" }).click();
+    await expect(page.getByRole("heading", { name: "Entrar com código" })).toBeVisible();
+    expect(await groupOf(account)).toBeNull();
+    expect(await groupExists(group.id)).toBe(true);
+  });
+
+  test("quem administra remove uma pessoa", async ({ page, account }) => {
+    const bia = await classmate("Bia");
+    await seedGroup("Bio 3º semestre", [account, bia]);
+    await page.goto("/grupo");
+    await page.getByRole("button", { name: "Grupo", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Grupo" });
+    await expect(sheet.getByText("Se você sair, Bia passa a administrar.")).toBeVisible();
+    await sheet.getByRole("button", { name: "Remover Bia do grupo" }).click();
+    await page.getByRole("dialog", { name: "Remover Bia?" }).getByRole("button", { name: "Remover" }).click();
+    await expect(page.getByText("Bia saiu do grupo")).toBeVisible();
+    await expect(page.getByText("Bio 3º semestre · 1 participante")).toBeVisible();
+    expect(await groupOf(bia)).toBeNull();
+  });
+});

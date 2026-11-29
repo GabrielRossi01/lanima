@@ -21,6 +21,10 @@ const PERSISTED = new Set([
   "extension-hours",
   "extension-events",
   "extension-photos",
+  "group",
+  "group-members",
+  "group-ranking",
+  "group-activity",
 ]);
 
 export function isPersistedKey(queryKey: readonly unknown[]): boolean {
