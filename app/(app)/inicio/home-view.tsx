@@ -10,6 +10,7 @@ import { MetricCard } from "@/components/ui/metric-card";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { ExtensionMeetingCard } from "@/features/extension/home-card";
 import { GoalsCard } from "@/features/goals/goals-card";
+import { HomeRanking } from "@/features/groups/home-ranking";
 import { useGoals } from "@/features/goals/queries";
 import { useProfile } from "@/features/profile/queries";
 import { GlobalSearch } from "@/features/search/global-search";
@@ -317,10 +318,7 @@ export function HomeView() {
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-5">
-          <Card>
-            <CardHeader title="Ranking da semana" />
-            <p className="type-body m-0 text-fg-2">Entre num grupo para ver o ranking da turma.</p>
-          </Card>
+          <HomeRanking />
           {today && (
             <NextExamCard
               exam={exam}

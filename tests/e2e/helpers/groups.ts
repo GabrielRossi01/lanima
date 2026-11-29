@@ -39,9 +39,54 @@ export async function seedGroup(name: string, members: readonly TestAccount[]) {
   throw new Error("no free test code");
 }
 
+/** Focus done just now (it counts today), in sessions of up to 3 h as the app records them. */
+export async function seedFocus(account: TestAccount, minutes: number) {
+  const rows = [];
+  for (let left = minutes, i = 0; left > 0; left -= 180, i++) {
+    const actual = Math.min(180, left);
+    const end = Date.now() - 60_000 - i * 1000;
+    rows.push({
+      user_id: account.id,
+      started_at: new Date(end - actual * 60_000).toISOString(),
+      ended_at: new Date(end).toISOString(),
+      planned_min: actual,
+      actual_min: actual,
+    });
+  }
+  const { error } = await adminClient().from("focus_sessions").insert(rows);
+  if (error) throw error;
+}
+
+/** Goals done just now. */
+export async function seedDoneGoals(account: TestAccount, count: number) {
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const { error } = await adminClient()
+    .from("goals")
+    .insert(
+      Array.from({ length: count }, (_, i) => ({
+        user_id: account.id,
+        title: `Meta ${i + 1}`,
+        date: today,
+        completed_at: new Date().toISOString(),
+      })),
+    );
+  if (error) throw error;
+}
+
+export async function hideFromRanking(account: TestAccount) {
+  const { error } = await adminClient().from("profiles").update({ show_in_ranking: false }).eq("id", account.id);
+  if (error) throw error;
+}
+
 /** Another person, already onboarded (a classmate). */
 export function classmate(name: string) {
-  return createAccount({ prefix: name.toLowerCase(), name });
+  // The e-mail takes the name without accents ("Júlia" → julia).
+  const prefix = name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  return createAccount({ prefix, name });
 }
 
 /** The group of this account on the server, or null. */

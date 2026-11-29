@@ -225,11 +225,11 @@ test.describe("PWA", () => {
     await page.waitForFunction(async () => Boolean(await caches.match("/~offline")), null, { timeout: 30_000 });
     await context.setOffline(true);
     // Never opened on this device, and not in the precache.
-    await page.goto("/grupo");
+    await page.goto("/atlas");
     await expect(page.getByRole("heading", { name: "Você está sem internet" })).toBeVisible();
     await context.setOffline(false);
     // The fallback page reloads itself (only it: the rest of the app keeps its state).
-    await expect(page.getByRole("heading", { level: 1, name: "Grupo e ranking" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { level: 1, name: "Atlas 3D" })).toBeVisible({ timeout: 15_000 });
   });
 
   test("Android: botão “Instalar o Lanima” usa o prompt nativo", async ({ page, browserName, account }) => {

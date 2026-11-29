@@ -10,17 +10,39 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Sheet } from "@/components/ui/sheet";
 import { toast } from "@/components/ui/toast";
 import { useAvatarUrl } from "@/features/profile/queries";
-import { groupNameSchema, MAX_MEMBERS, type GroupMember, type MyGroup } from "@/lib/groups/model";
+import { avatarColor, groupNameSchema, MAX_MEMBERS, type GroupMember, type MyGroup } from "@/lib/groups/model";
 import { useOnline } from "@/lib/hooks/use-online";
 import { copyText } from "./invite";
 import { groupError, useGroupMembers, useLeaveGroup, useRemoveMember, useRenameGroup, useRenewCode } from "./queries";
 
 const sinceFormat = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long" });
 
-/** A person's photo (a signed URL, readable by the group), or the initials. */
-export function MemberAvatar({ name, path, size = 40 }: { name: string; path: string | null; size?: 32 | 40 | 48 }) {
+/** A person's photo (a signed URL, readable by the group), or the initials on their pastel. */
+export function MemberAvatar({
+  name,
+  path,
+  userId,
+  me = false,
+  size = 40,
+  className,
+}: {
+  name: string;
+  path: string | null;
+  userId: string;
+  me?: boolean;
+  size?: 32 | 40 | 48 | 64 | 96;
+  className?: string;
+}) {
   const url = useAvatarUrl(path).data;
-  return <Avatar name={name || "Sem nome"} src={url} size={size} />;
+  return (
+    <Avatar
+      name={name || "Sem nome"}
+      src={url}
+      size={size}
+      color={me ? "brand" : avatarColor(userId)}
+      className={className}
+    />
+  );
 }
 
 type Confirm = { kind: "sair" } | { kind: "remover"; member: GroupMember } | { kind: "codigo" } | null;
@@ -178,7 +200,12 @@ export function GroupSheet({ open, onClose, group }: { open: boolean; onClose: (
             <ul className="m-0 flex list-none flex-col p-0">
               {list.map((member) => (
                 <li key={member.user_id} className="flex min-h-13 items-center gap-3 py-1">
-                  <MemberAvatar name={member.name} path={member.avatar_path} />
+                  <MemberAvatar
+                    name={member.name}
+                    path={member.avatar_path}
+                    userId={member.user_id}
+                    me={member.is_me}
+                  />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-semibold text-fg">{member.name || "Sem nome"}</span>
                     <span className="text-xs text-fg-2">

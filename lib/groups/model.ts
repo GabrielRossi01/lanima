@@ -9,9 +9,11 @@ import type { Database } from "@/lib/supabase/database.types";
  */
 
 type Functions = Database["public"]["Functions"];
-export type LeaderboardRow = Functions["group_leaderboard"]["Returns"][number];
-export type ActivityRow = Functions["group_activity"]["Returns"][number];
-export type GroupMember = Functions["my_group_members"]["Returns"][number];
+/** The generated types say every column of a function's table is set; a photo may not be. */
+type WithPhoto<T> = Omit<T, "avatar_path"> & { avatar_path: string | null };
+export type LeaderboardRow = WithPhoto<Functions["group_leaderboard"]["Returns"][number]>;
+export type ActivityRow = WithPhoto<Functions["group_activity"]["Returns"][number]>;
+export type GroupMember = WithPhoto<Functions["my_group_members"]["Returns"][number]>;
 export type MyGroup = Functions["my_group"]["Returns"][number];
 
 export const MAX_MEMBERS = 30;
@@ -67,6 +69,16 @@ export function initialsOf(name: string): string {
   if (words.length === 0) return "?";
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
   return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
+}
+
+const AVATAR_COLORS = ["rosa", "verde", "amarelo", "lilas", "celeste"] as const;
+export type AvatarColor = (typeof AVATAR_COLORS)[number];
+
+/** Each person keeps one pastel (from the id): the ranking's initials look the same on every device. */
+export function avatarColor(userId: string): AvatarColor {
+  let hash = 0;
+  for (const ch of userId) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
 }
 
 /** "1.240 pts" */

@@ -2,7 +2,13 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/auth-provider";
-import { groupErrorMessage, type GroupMember, type MyGroup } from "@/lib/groups/model";
+import {
+  groupErrorMessage,
+  type GroupMember,
+  type LeaderboardRow,
+  type MyGroup,
+  type Period,
+} from "@/lib/groups/model";
 import { getSupabase } from "@/lib/supabase/client";
 import { DataError, friendlyError } from "@/lib/supabase/errors";
 
@@ -13,6 +19,8 @@ import { DataError, friendlyError } from "@/lib/supabase/errors";
 
 export const groupKey = (userId: string | undefined) => ["group", userId] as const;
 export const membersKey = (userId: string | undefined) => ["group-members", userId] as const;
+export const rankingKey = (userId: string | undefined, groupId: string, period: Period) =>
+  ["group-ranking", userId, groupId, period] as const;
 
 function check<T>(result: { data: T | null; error: { message: string; code?: string } | null; status: number }): T {
   if (result.error) throw new DataError(result.error.message, { status: result.status, code: result.error.code });
@@ -36,6 +44,17 @@ export function useMyGroup() {
     queryKey: groupKey(userId),
     enabled: Boolean(userId),
     queryFn: async (): Promise<MyGroup | null> => check(await getSupabase().rpc("my_group"))[0] ?? null,
+  });
+}
+
+/** The group's ranking for a period, best first (her own line included, even hidden). */
+export function useLeaderboard(groupId: string | undefined, period: Period) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: rankingKey(userId, groupId ?? "", period),
+    enabled: Boolean(userId && groupId),
+    queryFn: async (): Promise<LeaderboardRow[]> =>
+      check(await getSupabase().rpc("group_leaderboard", { p_group: groupId!, p_period: period })),
   });
 }
 

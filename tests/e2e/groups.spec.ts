@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/fixtures";
-import { classmate, groupExists, groupOf, seedGroup } from "./helpers/groups";
+import {
+  classmate,
+  groupExists,
+  groupOf,
+  hideFromRanking,
+  seedDoneGoals,
+  seedFocus,
+  seedGroup,
+} from "./helpers/groups";
 import { describeHorizontalOverflow } from "./helpers/overflow";
 
 async function expectNoHorizontalScroll(page: Page, label: string) {
@@ -104,5 +112,99 @@ test.describe("Grupo", () => {
     await expect(page.getByText("Bia saiu do grupo")).toBeVisible();
     await expect(page.getByText("Bio 3º semestre · 1 participante")).toBeVisible();
     expect(await groupOf(bia)).toBeNull();
+  });
+});
+
+const lineNames = (page: Page, list: string) =>
+  page
+    .getByRole("list", { name: list, exact: true })
+    .getByRole("listitem")
+    .evaluateAll((items) => items.map((li) => li.textContent ?? ""));
+
+test.describe("Ranking", () => {
+  test("pódio, sua linha com o que falta para o 1º, os outros; quem se oculta não aparece", async ({
+    page,
+    account,
+  }) => {
+    const [ana, bia, caio, duda, eva] = await Promise.all(
+      ["Ana", "Bia", "Caio", "Duda", "Eva"].map((name) => classmate(name)),
+    );
+    await seedGroup("Bio 3º semestre", [ana, bia, caio, duda, eva, account]);
+    // Points this week (São Paulo): focus 10/h and 3 for the day; a goal 5.
+    await seedFocus(ana, 180); // 30 + 3
+    await seedFocus(bia, 60); // 10 + 3
+    await seedFocus(account, 30); // 5 + 3
+    await seedDoneGoals(eva, 1); // 5
+    await seedFocus(caio, 600); // hidden: not shown at all
+    await hideFromRanking(caio);
+
+    await page.goto("/grupo");
+    const podium = page.getByRole("list", { name: "Pódio" });
+    await expect(podium.getByRole("listitem")).toHaveCount(3);
+    // The 1st in the middle: 2nd, 1st, 3rd from left to right.
+    await expect
+      .poll(() => lineNames(page, "Pódio"))
+      .toEqual([
+        expect.stringContaining("Bia"),
+        expect.stringContaining("Ana"),
+        expect.stringContaining("Você · Maria"),
+      ]);
+    await expect(podium).toContainText("33 pts");
+
+    const ranking = page.getByRole("list", { name: "Ranking", exact: true });
+    const mine = ranking.locator('li[aria-current="true"]');
+    await expect(mine).toContainText("Você · Maria");
+    await expect(mine).toContainText("Faltam 25 pts para o 1º");
+    await expect(mine).toContainText("1 dia seguido · 0 metas · 0 testes · 30m de foco");
+    await expect
+      .poll(() => lineNames(page, "Ranking"))
+      .toEqual([
+        expect.stringContaining("Você · Maria"),
+        // Position, the photo's initials, name, the line, points.
+        expect.stringMatching(/^4EVEva.*1 meta.*5 pts$/),
+        expect.stringMatching(/^5DUDuda.*0 pts$/),
+      ]);
+    await expect(page.getByText("Caio")).toHaveCount(0);
+    await expectNoHorizontalScroll(page, "/grupo com ranking");
+
+    await page.getByRole("radio", { name: "Semestre" }).click();
+    await expect(page.getByRole("radio", { name: "Semestre" })).toHaveAttribute("aria-checked", "true");
+    await expect(podium).toContainText("33 pts");
+
+    // Início: top 3 + you.
+    await page.goto("/inicio");
+    const mini = page.getByRole("list", { name: "Ranking da semana" });
+    await expect
+      .poll(() => lineNames(page, "Ranking da semana"))
+      .toEqual([
+        expect.stringMatching(/1.*Ana.*33 pts/),
+        expect.stringMatching(/2.*Bia.*13 pts/),
+        expect.stringMatching(/3.*Você.*8 pts/),
+      ]);
+    await expect(mini.locator('li[aria-current="true"]')).toContainText("Você");
+  });
+
+  test("oculto do ranking: o aviso, e o Perfil traz a linha de volta", async ({ page, account }) => {
+    const ana = await classmate("Ana");
+    await seedGroup("Bio 3º semestre", [ana, account]);
+    await seedFocus(ana, 60);
+    await seedFocus(account, 120);
+    await hideFromRanking(account);
+
+    await page.goto("/grupo");
+    await expect(page.getByText("Seu perfil está oculto do ranking")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Pódio" }).getByRole("listitem")).toHaveCount(1);
+    await expect(page.getByRole("list", { name: "Pódio" })).toContainText("Ana");
+
+    await page.getByRole("link", { name: "Mudar em Perfil" }).click();
+    const toggle = page.getByRole("switch", { name: "Aparecer no ranking" });
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
+    await page.goto("/grupo");
+    await expect(page.getByText("Seu perfil está oculto do ranking")).toHaveCount(0);
+    await expect
+      .poll(() => lineNames(page, "Pódio"))
+      .toEqual([expect.stringContaining("Ana"), expect.stringContaining("Você · Maria")]);
   });
 });

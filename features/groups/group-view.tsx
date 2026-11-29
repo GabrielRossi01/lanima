@@ -1,20 +1,53 @@
 "use client";
 
-import { Settings2, Trophy, UserPlus } from "lucide-react";
+import { Copy, Settings2, Share2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
+import { Card, CardHeader } from "@/components/ui/card";
+import { IconButton } from "@/components/ui/icon-button";
+import type { MyGroup, Period } from "@/lib/groups/model";
+import { useOnline } from "@/lib/hooks/use-online";
 import { errorTag } from "@/lib/supabase/errors";
 import { GroupSheet } from "./group-sheet";
-import { shareInvite } from "./invite";
-import { NoGroup } from "./no-group";
-import { useMyGroup } from "./queries";
+import { copyText, shareInvite } from "./invite";
+import { NoGroup, PointRules } from "./no-group";
+import { useLeaderboard, useMyGroup } from "./queries";
+import { Ranking } from "./ranking";
+
+/** "Convidar para o grupo": the code with "Copiar" and "Compartilhar link" (Ranking.html). */
+function InviteCard({ group }: { group: MyGroup }) {
+  return (
+    <Card padding="compact">
+      <CardHeader title="Convidar para o grupo" />
+      <div className="flex items-center gap-2">
+        <span className="flex h-11 flex-1 items-center justify-center rounded-md bg-surface-alt text-lg font-bold tracking-[3px] text-accent">
+          {group.invite_code}
+        </span>
+        <IconButton
+          icon={Copy}
+          label="Copiar código"
+          onClick={() => void copyText(group.invite_code, "Código copiado")}
+        />
+      </div>
+      <Button
+        variant="secondary"
+        size="s"
+        icon={Share2}
+        onClick={() => void shareInvite(group.invite_code, group.name)}
+      >
+        Compartilhar link
+      </Button>
+    </Card>
+  );
+}
 
 /** Grupo e ranking (Ranking.html): without a group, create or join; with one, its ranking. */
 export function GroupView() {
+  const online = useOnline();
   const group = useMyGroup();
+  const [period, setPeriod] = useState<Period>("semana");
+  const ranking = useLeaderboard(group.data?.id, period);
   const [managing, setManaging] = useState(false);
 
   if (group.isPending) {
@@ -63,7 +96,25 @@ export function GroupView() {
           </>
         }
       />
-      <EmptyState icon={Trophy} title="Ranking" description="O pódio e a lista chegam no próximo passo." />
+      {!online && (
+        <p role="status" className="type-caption mt-0 mb-4 text-fg-2">
+          Sem internet: o ranking mostra os pontos de quando você esteve online.
+        </p>
+      )}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <Ranking rows={ranking.data} error={ranking.error} period={period} onPeriod={setPeriod} />
+        <aside
+          aria-label="Sobre o grupo"
+          className="grid min-w-0 grid-cols-1 content-start gap-4 md:grid-cols-2 xl:grid-cols-1"
+        >
+          <Card padding="compact">
+            <CardHeader title="Como ganhar pontos" />
+            <PointRules />
+            <p className="type-caption m-0 text-fg-2">O grupo vê só o progresso, nunca suas notas ou arquivos.</p>
+          </Card>
+          <InviteCard group={mine} />
+        </aside>
+      </div>
       <GroupSheet open={managing} onClose={() => setManaging(false)} group={mine} />
     </>
   );

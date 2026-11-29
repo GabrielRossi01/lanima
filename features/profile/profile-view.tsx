@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { Camera } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
@@ -148,6 +149,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
 
 function PrivacyCard({ profile }: { profile: Profile }) {
   const update = useUpdateProfile();
+  const queryClient = useQueryClient();
   return (
     <Card padding="compact" className="gap-2">
       <CardHeader title="Privacidade e dados" />
@@ -157,13 +159,18 @@ function PrivacyCard({ profile }: { profile: Profile }) {
           update.mutate(
             { show_in_ranking: checked },
             {
+              // The group's ranking and feed show (or leave out) her line now.
+              onSuccess: () =>
+                queryClient.invalidateQueries({
+                  predicate: (q) => q.queryKey[0] === "group-ranking" || q.queryKey[0] === "group-activity",
+                }),
               onError: (error) =>
                 toast({ title: "Não foi possível salvar", description: friendlyError(error), tone: "danger" }),
             },
           )
         }
         label="Aparecer no ranking"
-        description="Mostra só pontos e sequência"
+        description="O grupo vê só pontos, horas, metas e testes concluídos e a sequência"
       />
       <div className="flex flex-wrap gap-2 pt-1">
         <SignOutButton size="s" />
