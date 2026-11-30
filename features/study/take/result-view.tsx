@@ -15,6 +15,7 @@ import { DIFFICULTY_LABELS } from "@/lib/ai/schemas";
 import { cn } from "@/lib/cn";
 import { formatDate, todayIn } from "@/lib/dates/calendar";
 import { shortDay } from "@/lib/study/format";
+import { isAtlasSource, sourceLabel } from "@/lib/study/question-source";
 import {
   answerText,
   byLevel,
@@ -245,6 +246,8 @@ export function ResultView() {
       ? { materia: (test?.subject_id ?? mine?.attempt.subjectId)! }
       : {}),
     topicos: weak.join("|"),
+    // A test made from the Atlas comes back with its structures as content.
+    ...(test?.config.sources?.atlasIds?.length ? { atlas: test.config.sources.atlasIds.join(",") } : {}),
   }).toString()}`;
   const shown = showAll ? list : wrong;
 
@@ -368,7 +371,9 @@ export function ResultView() {
                 {q.source && (
                   <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-sm bg-surface-alt px-2 text-xs font-medium text-accent">
                     <FileText aria-hidden size={13} strokeWidth={1.75} />
-                    {fileName(q.source.documentId) ? `${fileName(q.source.documentId)} · ` : ""}p. {q.source.page}
+                    {isAtlasSource(q.source)
+                      ? sourceLabel(q.source, fileName)
+                      : `${fileName(q.source.documentId) ? `${fileName(q.source.documentId)} · ` : ""}p. ${q.source.page}`}
                   </span>
                 )}
               </li>

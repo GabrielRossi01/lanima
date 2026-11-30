@@ -6,6 +6,7 @@ import { QuestionCard } from "@/components/ui/question-card";
 import { QUESTION_TYPE_LABELS } from "@/lib/ai/schemas";
 import { cn } from "@/lib/cn";
 import { isCorrect, type Response, type SelfAssessment } from "@/lib/study/grading";
+import { sourceLabel } from "@/lib/study/question-source";
 import type { LocalAnswer } from "../attempts";
 import type { Question } from "../test-queries";
 
@@ -85,9 +86,7 @@ export function Feedback({
       {source && (
         <span className="inline-flex h-6 max-w-full items-center gap-1 self-start rounded-sm bg-surface px-2 text-xs font-medium text-accent">
           <FileText aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />
-          <span className="truncate">
-            {fileName(source.documentId) ?? "Arquivo excluído"} · p. {source.page}
-          </span>
+          <span className="truncate">{sourceLabel(source, fileName)}</span>
         </span>
       )}
     </>

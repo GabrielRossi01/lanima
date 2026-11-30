@@ -4,7 +4,9 @@ import {
   Box,
   Image as ImageIcon,
   Layers,
+  ListChecks,
   Minus,
+  NotebookPen,
   Plus,
   RotateCw,
   ScanEye,
@@ -13,11 +15,14 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Component, useId, useRef, useState, type ReactNode } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { useSubjects } from "@/features/subjects/queries";
 import { cn } from "@/lib/cn";
 import {
   isLayer,
@@ -27,10 +32,14 @@ import {
   searchStructures,
   structureById,
   structuresOf,
+  subjectsFor,
   type AtlasMode,
   type Layer,
   type Structure,
 } from "@/lib/atlas/model";
+import { newTestHref } from "@/lib/study/links";
+import { SUBJECT_BG } from "@/lib/subjects/colors";
+import { SaveStructureSheet } from "./save-structure-sheet";
 import { Stage2D } from "./stage-2d";
 import type { StageControls } from "./stage-3d";
 
@@ -288,29 +297,65 @@ function StageButton({
 }
 
 function StructurePanel({ structure, onClose }: { structure: Structure; onClose: () => void }) {
+  const subjects = (useSubjects().data ?? []).filter((s) => !s.archived);
+  const usedIn = subjectsFor(structure, subjects);
+  const [saving, setSaving] = useState(false);
   return (
-    <Card className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-2">
-        <span className="type-overline text-accent">{LAYER_LABEL[structure.layer]} · selecionado</span>
-        <button
-          type="button"
-          aria-label="Fechar a estrutura"
-          onClick={onClose}
-          className="-mt-2 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-fg-2 hover:bg-surface-alt"
+    <>
+      <Card className="flex flex-col gap-3">
+        <div className="flex items-start justify-between gap-2">
+          <span className="type-overline text-accent">{LAYER_LABEL[structure.layer]} · selecionado</span>
+          <button
+            type="button"
+            aria-label="Fechar a estrutura"
+            onClick={onClose}
+            className="-mt-2 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-fg-2 hover:bg-surface-alt"
+          >
+            <X aria-hidden size={18} strokeWidth={1.75} />
+          </button>
+        </div>
+        <h2 className="m-0 font-serif text-[26px] leading-8 font-semibold">{structure.name}</h2>
+        <ul
+          aria-label={`Fatos sobre ${structure.name}`}
+          className="m-0 flex flex-col gap-1.5 pl-5 text-sm leading-5 text-fg"
         >
-          <X aria-hidden size={18} strokeWidth={1.75} />
-        </button>
-      </div>
-      <h2 className="m-0 font-serif text-[26px] leading-8 font-semibold">{structure.name}</h2>
-      <ul
-        aria-label={`Fatos sobre ${structure.name}`}
-        className="m-0 flex flex-col gap-1.5 pl-5 text-sm leading-5 text-fg"
-      >
-        {structure.facts.map((fact) => (
-          <li key={fact}>{fact}</li>
-        ))}
-      </ul>
-    </Card>
+          {structure.facts.map((fact) => (
+            <li key={fact}>{fact}</li>
+          ))}
+        </ul>
+        <Button variant="secondary" icon={NotebookPen} onClick={() => setSaving(true)}>
+          Salvar no caderno
+        </Button>
+        {/* The test creator with the facts as a source and the name as topic; one matching subject comes chosen. */}
+        <ButtonLink
+          icon={ListChecks}
+          href={newTestHref({ atlasIds: [structure.id], subjectId: usedIn.length === 1 ? usedIn[0].id : null })}
+        >
+          Gerar questões sobre isto
+        </ButtonLink>
+      </Card>
+      {usedIn.length > 0 && (
+        <Card padding="compact" className="flex flex-col gap-2.5">
+          <h2 className="m-0 text-base font-semibold">Usado nas matérias</h2>
+          <ul aria-label="Usado nas matérias" className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {usedIn.map((s) => (
+              <li key={s.id}>
+                <Link
+                  href={`/materias/${s.id}`}
+                  className={cn(
+                    "inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-medium text-ink",
+                    SUBJECT_BG[s.color],
+                  )}
+                >
+                  {s.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      <SaveStructureSheet structure={structure} open={saving} onClose={() => setSaving(false)} />
+    </>
   );
 }
 

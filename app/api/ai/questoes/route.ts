@@ -5,6 +5,8 @@ import { questionsKey } from "@/lib/ai/keys";
 import { providersFromEnv } from "@/lib/ai/providers";
 import { DIFFICULTIES, QUESTION_TYPES, summaryContentSchema } from "@/lib/ai/schemas";
 import { eventStream, jsonError, loadSources, rateLimited, reserve, sessionClient, settle } from "@/lib/ai/server";
+import { atlasDocument, atlasIdOf, atlasStructures, MAX_ATLAS_SOURCES } from "@/lib/atlas/source";
+import { sha256 } from "@/lib/files/files";
 import { topicPages } from "@/lib/study/summary";
 import { topicKey } from "@/lib/study/test-config";
 
@@ -15,6 +17,12 @@ const count = z.int().min(0).max(60);
 const bodySchema = z.object({
   documentIds: z.array(z.uuid()).max(20),
   summaryIds: z.array(z.uuid()).max(10),
+  /** Structures of the Atlas 3D ("Gerar questões sobre isto"): their facts are a source too. */
+  atlasIds: z
+    .array(z.string().max(60))
+    .max(MAX_ATLAS_SOURCES)
+    .optional()
+    .transform((ids) => ids ?? []),
   /** Already the proposal: about 1.5× what she wants of each level (lib/ai/generate.ts). */
   counts: z.object({ facil: count, medio: count, dificil: count }),
   types: z.array(z.enum(QUESTION_TYPES)).min(1).max(5),
@@ -29,7 +37,8 @@ const BANK_FOR_DEDUPE = 500;
 
 /**
  * Questions for a test (section 7.5, step 3): her readings (and the summaries' pages for each topic)
- * → the AI → questions in her bank as "gerada", for her to choose. The same request again gives
+ * and structures of the Atlas 3D (their facts, section 7.6) → the AI → questions in her bank as
+ * "gerada", for her to choose. The same request again gives
  * back the same questions without spending quota. The answer's id is the batch key.
  */
 export async function POST(request: Request) {
@@ -49,8 +58,16 @@ export async function POST(request: Request) {
       : { data: [], error: null };
     if (summariesError) throw summariesError;
     const documentIds = [...new Set([...parsed.data.documentIds, ...(summaries ?? []).flatMap((s) => s.document_ids)])];
-    const sources = await loadSources(supabase, documentIds);
-    const context = buildContext(sources.documents);
+    const loaded = documentIds.length
+      ? await loadSources(supabase, documentIds)
+      : { documents: [], keys: [], subjectIds: [] };
+    // The Atlas structures after her readings; their key is the text of the facts.
+    const atlas = atlasStructures(parsed.data.atlasIds).map(atlasDocument);
+    const atlasKeys = await Promise.all(
+      atlas.map(async (d) => ({ documentId: d.id, contentHash: await sha256(d.chunks[0].text), excludedPages: [] })),
+    );
+    const sources = { ...loaded, keys: [...loaded.keys, ...atlasKeys] };
+    const context = buildContext([...loaded.documents, ...atlas]);
     if (context.chunks.length === 0) return send({ type: "error", failure: "sem_texto" });
 
     // The pages each summary cites for a topic go first for that topic.
@@ -102,24 +119,28 @@ export async function POST(request: Request) {
         ? await questionsKey({ sources: sources.keys, counts, types, topics: [...topics, crypto.randomUUID()] })
         : key;
       const { error } = await supabase.from("questions").insert(
-        drafts.map((q) => ({
-          subject_id: subjectId ?? sources.subjectIds.find(Boolean) ?? null,
-          document_id: q.source.documentId,
-          summary_id: summaryIds.length === 1 ? summaryIds[0] : null,
-          topic: q.topic,
-          difficulty: q.difficulty,
-          type: q.type,
-          statement: q.statement,
-          options: q.options,
-          answer: q.answer,
-          explanation: q.explanation,
-          source: q.source,
-          status: "gerada",
-          origin: "ia",
-          batch_key: batch,
-          provider: log.provider,
-          model: log.model,
-        })),
+        drafts.map((q) => {
+          const structure = atlasIdOf(q.source.documentId);
+          return {
+            subject_id: subjectId ?? sources.subjectIds.find(Boolean) ?? null,
+            document_id: structure ? null : q.source.documentId,
+            summary_id: summaryIds.length === 1 ? summaryIds[0] : null,
+            topic: q.topic,
+            difficulty: q.difficulty,
+            type: q.type,
+            statement: q.statement,
+            options: q.options,
+            answer: q.answer,
+            explanation: q.explanation,
+            // "Atlas 3D · Fêmur" instead of a file's page.
+            source: structure ? { atlas: structure, excerpt: q.source.excerpt } : q.source,
+            status: "gerada",
+            origin: "ia",
+            batch_key: batch,
+            provider: log.provider,
+            model: log.model,
+          };
+        }),
       );
       if (error) throw error;
       await settle(supabase, reservation, true, log);

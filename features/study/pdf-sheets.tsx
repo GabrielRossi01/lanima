@@ -10,6 +10,7 @@ import { useFiles } from "@/features/files/queries";
 import { useNotebookDocuments } from "@/features/notebook/documents";
 import { useSubjects } from "@/features/subjects/queries";
 import type { PdfQuestion } from "@/lib/study/pdf";
+import { pdfSourceOf } from "@/lib/study/question-source";
 import { friendlyError } from "@/lib/supabase/errors";
 import { exportPdf, longDate } from "./export-pdf";
 import { useSummaries } from "./queries";
@@ -35,7 +36,7 @@ const toPdf = (q: Question): PdfQuestion => ({
   options: q.options,
   answer: q.answer,
   explanation: q.explanation,
-  source: q.source ? { documentId: q.source.documentId, page: q.source.page } : null,
+  source: pdfSourceOf(q.source),
 });
 
 const plural = (n: number) => (n === 1 ? "1 questão" : `${n} questões`);

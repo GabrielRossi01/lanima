@@ -23,6 +23,7 @@ import {
   type QuestionType,
 } from "@/lib/ai/schemas";
 import { cn } from "@/lib/cn";
+import { sourceLabel } from "@/lib/study/question-source";
 import { topicKey } from "@/lib/study/test-config";
 import type { Question } from "../test-queries";
 
@@ -193,7 +194,6 @@ export function StepQuestions({
           const n = proposal.indexOf(q) + 1;
           const on = selected.has(q.id);
           const isFlagged = flagged.has(q.id);
-          const source = q.source && fileName(q.source.documentId);
           const expanded = open.has(q.id);
           return (
             <li
@@ -248,9 +248,7 @@ export function StepQuestions({
                   {q.source && (
                     <span className="inline-flex h-6 max-w-full items-center gap-1 rounded-sm bg-surface-alt px-2 text-xs font-medium text-accent">
                       <FileText aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />
-                      <span className="truncate">
-                        {source ?? "Arquivo excluído"} · p. {q.source.page}
-                      </span>
+                      <span className="truncate">{sourceLabel(q.source, fileName)}</span>
                     </span>
                   )}
                   <button

@@ -10,6 +10,7 @@ import { useNotebookDocuments } from "@/features/notebook/documents";
 import { useSubjects, useTopics } from "@/features/subjects/queries";
 import { proposalCounts } from "@/lib/ai/generate";
 import { QUESTION_TYPES } from "@/lib/ai/schemas";
+import { atlasSourceName, atlasStructures } from "@/lib/atlas/source";
 import { formatDate, todayIn } from "@/lib/dates/calendar";
 import { sortTopics } from "@/lib/subjects/subjects";
 import {
@@ -35,9 +36,13 @@ import { StepContent } from "./step-content";
 import { StepQuestions } from "./step-questions";
 import { StepsHeader } from "./steps-header";
 
+/** From the Atlas: 2 easy, 2 medium, 1 hard. */
+const ATLAS_COUNTS: Counts = { facil: 2, medio: 2, dificil: 1 };
+
 /**
  * "Criar teste" (section 7.5): content, configuration and the choice of questions, on one page
- * (the mockups' layout). Opened from a subject (?materia=), a summary (?resumo=) or files (?arquivo=).
+ * (the mockups' layout). Opened from a subject (?materia=), a summary (?resumo=), files (?arquivo=)
+ * or structures of the Atlas 3D (?atlas=).
  */
 export function NewTestWizard() {
   const router = useRouter();
@@ -54,6 +59,10 @@ export function NewTestWizard() {
 
   const fromSummary = summaries.find((s) => s.id === params.get("resumo"));
   const fromFiles = (params.get("arquivo") ?? "").split(",").filter(Boolean);
+  // "Gerar questões sobre isto" (Atlas 3D): the structure's facts come checked, its name as topic.
+  const fromAtlas = atlasStructures((params.get("atlas") ?? "").split(",").filter(Boolean));
+  const [selectedAtlas, setSelectedAtlas] = useState<Set<string>>(() => new Set(fromAtlas.map((s) => s.id)));
+  const chosenAtlas = fromAtlas.filter((s) => selectedAtlas.has(s.id));
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [subjectId, setSubjectId] = useState<string | null>(
     () => params.get("materia") ?? files.find((f) => fromFiles.includes(f.id))?.subject_id ?? null,
@@ -66,16 +75,21 @@ export function NewTestWizard() {
   const [pickedSummaries, setPickedSummaries] = useState<Set<string> | null>(null);
   const selectedSummaries = pickedSummaries ?? new Set(fromSummary ? [fromSummary.id] : []);
   const [offTopics, setOffTopics] = useState<Set<string>>(new Set());
-  // "Novo teste com os tópicos fracos" (the result screen): only those come marked.
+  // "Novo teste com os tópicos fracos" (the result screen): only those come marked. From the
+  // Atlas, only the structures (the subject's syllabus is there to add, not marked).
   const weakParam = (params.get("topicos") ?? "")
     .split("|")
     .map((t) => t.trim())
     .filter(Boolean);
-  const [onlyTopics, setOnlyTopics] = useState<Set<string> | null>(() =>
-    weakParam.length ? new Set(weakParam.map(topicKey)) : null,
-  );
+  const [onlyTopics, setOnlyTopics] = useState<Set<string> | null>(() => {
+    const marked = [...weakParam, ...fromAtlas.map((s) => s.name)];
+    return marked.length ? new Set(marked.map(topicKey)) : null;
+  });
   const isTopicOn = (t: string) => (onlyTopics ? onlyTopics.has(topicKey(t)) : !offTopics.has(topicKey(t)));
-  const [config, setConfig] = useState<TestConfig>(DEFAULT_CONFIG);
+  // Three facts carry a short test: 5 questions unless she adds more content and asks for more.
+  const [config, setConfig] = useState<TestConfig>(() =>
+    fromAtlas.length > 0 ? { ...DEFAULT_CONFIG, counts: ATLAS_COUNTS } : DEFAULT_CONFIG,
+  );
   const [proposal, setProposal] = useState<Question[]>([]);
   const [bankIds, setBankIds] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -110,15 +124,17 @@ export function NewTestWizard() {
         seen.add(key);
         return true;
       });
+    // The Atlas structures first: they are why she came.
+    const fromAtlas = unique(chosenAtlas.map((s) => s.name));
     const fromSummaries = unique(chosenSummaries.flatMap((s) => s.content.topicos.map((t) => t.titulo)));
     const fromSyllabus = unique(
       effectiveSubject ? sortTopics(syllabus.filter((t) => t.subject_id === effectiveSubject)).map((t) => t.title) : [],
     );
     // Weak topics of a result that neither a summary nor the syllabus has.
     const toReview = unique(weakParam);
-    return { fromSummaries, fromSyllabus, toReview };
+    return { fromAtlas, fromSummaries, fromSyllabus, toReview };
   }
-  const allTopics = [...topics.toReview, ...topics.fromSummaries, ...topics.fromSyllabus];
+  const allTopics = [...topics.fromAtlas, ...topics.toReview, ...topics.fromSummaries, ...topics.fromSyllabus];
   const chosenTopics = allTopics.filter(isTopicOn);
 
   const approved = bank.filter(
@@ -136,13 +152,19 @@ export function NewTestWizard() {
   };
 
   function defaultTitle() {
-    const base = chosenSummaries.length === 1 ? chosenSummaries[0].title : (subject?.name ?? "Teste");
+    const base =
+      chosenSummaries.length === 1
+        ? chosenSummaries[0].title
+        : chosenAtlas.length === 1
+          ? chosenAtlas[0].name
+          : (subject?.name ?? "Teste");
     return `${base} · ${formatDate(todayIn(new Date())).slice(0, 5)}`;
   }
 
   const requestBody = (counts: Counts, extra?: { types?: TestConfig["types"]; topics?: string[] }) => ({
     documentIds,
     summaryIds: chosenSummaries.map((s) => s.id),
+    atlasIds: chosenAtlas.map((s) => s.id),
     counts,
     types: extra?.types ?? config.types,
     topics: extra?.topics ?? chosenTopics,
@@ -228,6 +250,7 @@ export function NewTestWizard() {
           sources: {
             documentIds,
             summaryIds: chosenSummaries.map((s) => s.id),
+            ...(chosenAtlas.length > 0 && { atlasIds: chosenAtlas.map((s) => s.id) }),
           },
         },
         questionIds: testOrder(chosen),
@@ -272,6 +295,9 @@ export function NewTestWizard() {
           summaries={visibleSummaries}
           selectedSummaries={selectedSummaries}
           onToggleSummary={(id) => setPickedSummaries(toggle(selectedSummaries, id))}
+          atlas={fromAtlas}
+          selectedAtlas={selectedAtlas}
+          onToggleAtlas={(id) => setSelectedAtlas((set) => toggle(set, id))}
           topics={topics}
           isTopicOn={isTopicOn}
           onToggleTopic={(t) =>
@@ -293,7 +319,11 @@ export function NewTestWizard() {
         <StepConfig
           config={config}
           onChange={setConfig}
-          sourceNames={[...chosenFiles.map((f) => f.name), ...chosenSummaries.map((s) => `Resumo · ${s.title}`)]}
+          sourceNames={[
+            ...chosenAtlas.map((s) => atlasSourceName(s.id)),
+            ...chosenFiles.map((f) => f.name),
+            ...chosenSummaries.map((s) => `Resumo · ${s.title}`),
+          ]}
           topics={chosenTopics}
           fromBank={filled.fromBank.length}
           toGenerate={toGenerate}

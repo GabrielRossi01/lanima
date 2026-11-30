@@ -7,7 +7,9 @@ import {
   type QuestionType,
   type SummaryContent,
 } from "@/lib/ai/schemas";
+import { atlasDocumentId, atlasIdOf, atlasSourceName } from "@/lib/atlas/source";
 import { correctText } from "./grading";
+import type { PdfSource } from "./question-source";
 import { pointNumber, type Highlight } from "./summary";
 
 /**
@@ -369,6 +371,8 @@ async function build(
 ): Promise<Uint8Array> {
   const { doc, fonts } = await start(files, title);
   const w = new Writer(doc, fonts, (key) => {
+    const atlas = atlasIdOf(key);
+    if (atlas) return atlasSourceName(atlas);
     const [documentId, page] = key.split("#");
     return `${fileName(documentId) ?? "Arquivo"}, p. ${page}`;
   });
@@ -453,7 +457,7 @@ export interface PdfQuestion {
   options: unknown;
   answer: unknown;
   explanation: string;
-  source: { documentId: string; page: number } | null;
+  source: PdfSource | null;
 }
 
 export interface TestPdfInput {
@@ -530,7 +534,11 @@ function writeTest(w: Writer, input: Omit<TestPdfInput, "fileName">, keyTitle: s
     w.text([{ text: keyTitle, font: "serif", size: 20 }], { lineHeight: 26 });
     w.gap(10);
     input.questions.forEach((q, i) => {
-      const key = q.source ? `${q.source.documentId}#${q.source.page}` : null;
+      const key = !q.source
+        ? null
+        : "atlas" in q.source
+          ? atlasDocumentId(q.source.atlas)
+          : `${q.source.documentId}#${q.source.page}`;
       let answer = correctText(q, " – ");
       if (q.type === "multipla_escolha" || q.type === "caso_clinico") {
         const index = (q.answer as { index?: number } | null)?.index ?? -1;

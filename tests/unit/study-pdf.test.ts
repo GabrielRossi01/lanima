@@ -169,6 +169,24 @@ describe("PDF do teste", () => {
     expect(key).toContain("3. O corpo do osso longo.");
   });
 
+  it("uma questão do Atlas 3D cita a estrutura no rodapé do gabarito", async () => {
+    const atlas: PdfQuestion = {
+      ...QUESTIONS[0],
+      id: "d",
+      explanation: "É o maior e mais longo osso do corpo.",
+      source: { atlas: "femur" },
+    };
+    const text = await pages(
+      await testPdf(
+        { title: "Fêmur", meta: "Anatomia", questions: [QUESTIONS[0], atlas], answerKey: true, fileName },
+        fonts,
+      ),
+    );
+    const key = text[text.length - 1];
+    expect(key).toContain("[1] Slides Aula 07, p. 3");
+    expect(key).toContain("[2] Atlas 3D · Fêmur");
+  });
+
   it("o texto copiado do PDF é o mesmo, também nos títulos em Fraunces e no negrito (sem ligaduras)", async () => {
     const [page] = await pages(
       await testPdf(

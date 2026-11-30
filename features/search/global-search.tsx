@@ -8,11 +8,13 @@ import {
   FileText,
   ListTree,
   NotebookPen,
+  PersonStanding,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { SearchField } from "@/components/ui/input";
+import { atlasHref, LAYER_LABEL, STRUCTURES } from "@/lib/atlas/model";
 import { useFiles } from "@/features/files/queries";
 import { useGoals } from "@/features/goals/queries";
 import { useEvents, useProjects, useTasks } from "@/features/extension/queries";
@@ -33,12 +35,13 @@ const KIND_ICON: Record<SearchKind, LucideIcon> = {
   arquivo: FileText,
   nota: NotebookPen,
   extensao: BriefcaseBusiness,
+  atlas: PersonStanding,
 };
 
 /**
  * Search at the top of Início: subjects, syllabus topics, assessments, goals, files, the notebook
- * (titles and the text of the text boxes) and the extension project (projects, cards and meetings),
- * accents and case ignored.
+ * (titles and the text of the text boxes), the extension project (projects, cards and meetings) and
+ * the Atlas 3D's structures, accents and case ignored.
  */
 export function GlobalSearch({ today, className }: { today: IsoDate | null; className?: string }) {
   const [query, setQuery] = useState("");
@@ -144,6 +147,15 @@ export function GlobalSearch({ today, className }: { today: IsoDate | null; clas
         .filter(Boolean)
         .join(" · "),
       href: extensionHref(e.project_id, "cronograma"),
+    })),
+    // The Atlas 3D's structures (their facts searched too: "Ranvier" finds the myelin sheath).
+    ...STRUCTURES.map((s) => ({
+      kind: "atlas" as const,
+      id: s.id,
+      title: s.name,
+      detail: `Atlas 3D · ${LAYER_LABEL[s.layer]}`,
+      body: s.facts.join(" "),
+      href: atlasHref(s),
     })),
   ];
   const results = searchItems(items, query);

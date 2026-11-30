@@ -3,6 +3,7 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/auth-provider";
 import { DIFFICULTIES, type Difficulty, type QuestionType } from "@/lib/ai/schemas";
+import type { StoredSource } from "@/lib/study/question-source";
 import type { TestConfig } from "@/lib/study/test-config";
 import { getSupabase } from "@/lib/supabase/client";
 import type { Database } from "@/lib/supabase/database.types";
@@ -18,11 +19,11 @@ export interface Question extends Omit<QuestionRow, "difficulty" | "type" | "sta
   difficulty: Difficulty;
   type: QuestionType;
   status: QuestionStatus;
-  source: { documentId: string; page: number; excerpt: string } | null;
+  source: StoredSource | null;
 }
 
 export interface SavedTest extends Omit<TestRow, "config"> {
-  config: Partial<TestConfig> & { sources?: { documentIds: string[]; summaryIds: string[] } };
+  config: Partial<TestConfig> & { sources?: { documentIds: string[]; summaryIds: string[]; atlasIds?: string[] } };
 }
 
 /**

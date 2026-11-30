@@ -11,17 +11,24 @@ import { todayIn } from "@/lib/dates/calendar";
 import { plural, shortDay } from "@/lib/study/format";
 import type { Subject } from "@/lib/subjects/subjects";
 import { DETAIL_LABELS } from "@/lib/ai/schemas";
+import { LAYER_LABEL, type Structure } from "@/lib/atlas/model";
+import { atlasSourceName } from "@/lib/atlas/source";
 import type { NotebookDocument } from "@/features/notebook/documents";
 import { NotebookPagesPicker } from "../notebook-pages-picker";
 import type { Summary } from "../queries";
 import { SourcePicker } from "../source-picker";
 
 export interface TopicGroups {
+  /** The structures that came from the Atlas ("Gerar questões sobre isto"). */
+  fromAtlas: string[];
   fromSummaries: string[];
   fromSyllabus: string[];
   /** Weak topics of a result, when neither a summary nor the syllabus has them. */
   toReview: string[];
 }
+
+/** "Maior e mais longo…" → "maior e mais longo…", but "DNA…" stays. */
+const lowerFirst = (text: string) => (/^\p{Lu}\p{Ll}/u.test(text) ? text[0].toLowerCase() + text.slice(1) : text);
 
 function TopicChip({ label, on, onToggle }: { label: string; on: boolean; onToggle: () => void }) {
   return (
@@ -54,6 +61,9 @@ export function StepContent(props: {
   summaries: Summary[];
   selectedSummaries: ReadonlySet<string>;
   onToggleSummary: (id: string) => void;
+  atlas: Structure[];
+  selectedAtlas: ReadonlySet<string>;
+  onToggleAtlas: (id: string) => void;
   topics: TopicGroups;
   isTopicOn: (topic: string) => boolean;
   onToggleTopic: (topic: string) => void;
@@ -67,13 +77,24 @@ export function StepContent(props: {
   const usable = props.files.filter((f) => f.document?.status === "pronto").length;
   const chosenSummaries = props.summaries.filter((s) => props.selectedSummaries.has(s.id));
   const chosenPages = props.pages.filter((p) => props.selectedPages.has(p.id) && p.ready);
-  const sources = chosenFiles.length + chosenSummaries.length + chosenPages.length;
+  const chosenAtlas = props.atlas.filter((s) => props.selectedAtlas.has(s.id));
+  const sources = chosenFiles.length + chosenSummaries.length + chosenPages.length + chosenAtlas.length;
   const pages = chosenFiles.reduce((sum, f) => sum + (f.document?.page_count ?? 0), 0);
-  const allTopics = [...props.topics.toReview, ...props.topics.fromSummaries, ...props.topics.fromSyllabus];
+  const allTopics = [
+    ...props.topics.fromAtlas,
+    ...props.topics.toReview,
+    ...props.topics.fromSummaries,
+    ...props.topics.fromSyllabus,
+  ];
   const onTopics = allTopics.filter(props.isTopicOn).length;
   const subjectName = props.subjects.find((s) => s.id === props.subjectId)?.name;
 
-  if (props.files.length === 0 && props.summaries.length === 0 && props.pages.length === 0) {
+  if (
+    props.files.length === 0 &&
+    props.summaries.length === 0 &&
+    props.pages.length === 0 &&
+    props.atlas.length === 0
+  ) {
     return (
       <EmptyState
         icon={FolderOpen}
@@ -112,6 +133,57 @@ export function StepContent(props: {
               </option>
             ))}
           </SelectField>
+        )}
+
+        {props.atlas.length > 0 && (
+          <section className="flex flex-col gap-2.5" aria-labelledby="teste-atlas">
+            <h2 id="teste-atlas" className="m-0 text-base font-semibold">
+              Do Atlas 3D
+            </h2>
+            <ul aria-label="Estruturas do teste" className="m-0 flex list-none flex-col gap-2 p-0">
+              {props.atlas.map((s) => {
+                const on = props.selectedAtlas.has(s.id);
+                return (
+                  <li key={s.id}>
+                    <label
+                      className={cn(
+                        "relative flex cursor-pointer items-start gap-3 rounded-card bg-surface p-3.5",
+                        on ? "border-2 border-btn" : "m-px border border-line-strong",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        aria-label={`${s.name}, ${LAYER_LABEL[s.layer]}`}
+                        onChange={() => props.onToggleAtlas(s.id)}
+                        className="peer absolute inset-0 size-full cursor-pointer appearance-none opacity-0"
+                      />
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-[7px] border-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand",
+                          on ? "border-btn bg-btn text-white" : "border-checkbox",
+                        )}
+                      >
+                        {on && <Check size={14} strokeWidth={3} />}
+                      </span>
+                      <span className="flex min-w-0 flex-col gap-1">
+                        <span className="type-overline text-accent">Atlas 3D · {LAYER_LABEL[s.layer]}</span>
+                        <span className="text-base font-semibold">{s.name}</span>
+                        <span className="text-[13px] leading-[19px] text-fg-2">
+                          3 fatos: {s.facts.map(lowerFirst).join("; ")}
+                        </span>
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="m-0 text-xs text-fg-2">
+              Cada questão mostra de onde veio: “{atlasSourceName(props.atlas[0].id)}”. Junte arquivos ou resumos da
+              matéria para questões mais completas.
+            </p>
+          </section>
         )}
 
         <section className="flex flex-col gap-2.5" aria-labelledby="teste-arquivos">
@@ -235,6 +307,16 @@ export function StepContent(props: {
               </button>
             )}
           </div>
+          {props.topics.fromAtlas.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-semibold tracking-[0.6px] text-fg-2 uppercase">Do Atlas 3D</span>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Tópicos do Atlas 3D">
+                {props.topics.fromAtlas.map((t) => (
+                  <TopicChip key={t} label={t} on={props.isTopicOn(t)} onToggle={() => props.onToggleTopic(t)} />
+                ))}
+              </div>
+            </div>
+          )}
           {props.topics.toReview.length > 0 && (
             <div className="flex flex-col gap-2">
               <span className="text-xs font-semibold tracking-[0.6px] text-fg-2 uppercase">Para revisar</span>
@@ -283,11 +365,17 @@ export function StepContent(props: {
             {plural(sources, "fonte", "fontes")}
           </span>
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm text-on-deep-2 tabular-nums">
-            <li>
-              {plural(chosenFiles.length, "arquivo", "arquivos")} ·{" "}
-              {plural(chosenSummaries.length, "resumo", "resumos")}
-              {chosenPages.length > 0 && ` · ${plural(chosenPages.length, "página do caderno", "páginas do caderno")}`}
-            </li>
+            {(chosenAtlas.length === 0 || sources > chosenAtlas.length) && (
+              <li>
+                {plural(chosenFiles.length, "arquivo", "arquivos")} ·{" "}
+                {plural(chosenSummaries.length, "resumo", "resumos")}
+                {chosenPages.length > 0 &&
+                  ` · ${plural(chosenPages.length, "página do caderno", "páginas do caderno")}`}
+              </li>
+            )}
+            {chosenAtlas.length > 0 && (
+              <li>{plural(chosenAtlas.length, "estrutura do Atlas", "estruturas do Atlas")}</li>
+            )}
             {pages > 0 && <li>{plural(pages, "página com texto", "páginas com texto")}</li>}
             <li>{onTopics === 0 ? "Todos os assuntos" : `${onTopics} de ${allTopics.length} tópicos`}</li>
           </ul>

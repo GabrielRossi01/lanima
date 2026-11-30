@@ -8,7 +8,6 @@ import {
   MoreHorizontal,
   NotebookPen,
   Pencil,
-  PersonStanding,
   Timer,
   Trash2,
 } from "lucide-react";
@@ -30,6 +29,7 @@ import { subjectIcon } from "@/lib/subjects/icons";
 import { formatSchedule, rooms } from "@/lib/subjects/schedule";
 import { summarize } from "@/lib/subjects/subjects";
 import { errorTag, friendlyError } from "@/lib/supabase/errors";
+import { SubjectAtlasTab } from "@/features/atlas/subject-atlas-tab";
 import { RecentFiles, SubjectFilesTab } from "@/features/files/subject-files";
 import { NotebookFormSheet } from "@/features/notebook/notebook-form-sheet";
 import { RecentNotes, SubjectNotebooksTab } from "@/features/notebook/subject-notebooks";
@@ -49,10 +49,6 @@ const TABS = [
   { value: "atlas", label: "Atlas 3D" },
   { value: "avaliacoes", label: "Avaliações" },
 ] as const;
-
-function Later({ icon, title, phase }: { icon: typeof BookOpen; title: string; phase: number }) {
-  return <EmptyState icon={icon} title={title} description={`Chega na fase ${phase} do Lanima.`} />;
-}
 
 /** Matéria (Materia.html): header, tabs, overview with syllabus checklist and assessments. */
 export function SubjectDetailView({ id }: { id: string }) {
@@ -186,7 +182,7 @@ export function SubjectDetailView({ id }: { id: string }) {
           <SubjectFilesTab subject={subject} subjects={subjects.data ?? []} />
         </TabPanel>
         <TabPanel value="atlas">
-          <Later icon={PersonStanding} title="Atlas 3D" phase={10} />
+          <SubjectAtlasTab subjectName={subject.name} />
         </TabPanel>
         <TabPanel value="avaliacoes">
           <Card className="max-w-3xl">
