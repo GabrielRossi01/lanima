@@ -190,6 +190,11 @@ test.describe("Atlas 3D", () => {
       "href",
       "https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br",
     );
+    await expect(page.getByRole("link", { name: "site do Z-Anatomy" })).toHaveAttribute(
+      "href",
+      "https://github.com/Z-Anatomy/Models-of-human-anatomy",
+    );
+    await expect(page.getByRole("link", { name: "site do BodyParts3D" })).toBeVisible();
     const license = await page.request.get("/atlas/LICENSE.txt");
     expect(await license.text()).toContain("CC BY-SA 4.0");
   });

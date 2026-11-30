@@ -211,6 +211,9 @@ Versões estáveis instaladas em 22/11/2026, conferidas no npm. Onde a versão d
 | pdf-lib / @pdf-lib/fontkit              | 1.17.1 / 1.1.1  | "Exportar em PDF" no aparelho (e os arquivos de exemplo dos testes); carregados só ao exportar                                  |
 | @fontsource/fraunces / dm-sans          | 5.3.0 / 5.3.0   | Fraunces e DM Sans (OFL) embutidas nos PDFs, convertidas para TrueType pelo `copy-vendor`                                       |
 | perfect-freehand                        | 1.2.3           | Contorno dos traços do caderno a partir da pressão da caneta (MIT)                                                              |
+| three / @types/three                    | 0.187.0         | Atlas 3D; carregado só quando o modelo 3D abre                                                                                  |
+| @react-three/fiber / @react-three/drei  | 9.8.2 / 10.7.9  | Cena do Atlas em React (câmera, toque, carregar o `.glb` com Meshopt)                                                           |
+| @gltf-transform/\* / meshoptimizer      | 4.5.1 / 1.3.0   | Só no computador, para comprimir os modelos do Atlas (`scripts/atlas`); não vão para o app                                      |
 
 ## Decisões técnicas da Fase 1
 
@@ -401,6 +404,35 @@ O template do Next 16.4 vem com `cacheComponents` e `partialPrefetching` ligados
 - **Arquivos e busca:** mostram só os seus arquivos, mesmo que a equipe possa abrir um documento ligado ao projeto. Tarefas, encontros e projetos da equipe aparecem na busca.
 - **Publicar:** rode `npx supabase db push --remote` (a migração altera as tabelas da Extensão preservando os dados).
 
+## Decisões técnicas da Fase 10 (Atlas 3D)
+
+- **Camadas:** Ossos, Músculos, Células e Tecidos em `/atlas`.
+  - Ossos e músculos são os modelos do [Z-Anatomy](https://github.com/Z-Anatomy/Models-of-human-anatomy) convertidos (CC BY-SA 4.0, derivado do BodyParts3D, CC BY-SA 2.1 Japan).
+  - O neurônio e os 6 cortes de tecido foram modelados no código do Lanima (`features/atlas/stage-3d.tsx`).
+- **Conteúdo:** as 36 estruturas, cada uma com 3 fatos e as disciplinas onde aparece, ficam em `content/atlas/*.json`, revisáveis sem mexer no código. O app valida tudo com Zod ao carregar, e um teste confere o formato.
+- **Modelos** (`public/atlas`, gerados por `scripts/atlas`, ver o `README.md` de lá):
+  - uma peça por estrutura e lado, mais o resto do esqueleto (mãos, pés, dentes), que aparece mas não é tocável;
+  - ossos com ~99 mil triângulos (660 KB) e músculos com ~91 mil (580 KB), comprimidos com Meshopt; um teste limita a 8 MB por camada;
+  - só ossos e músculos: os modelos não comerciais do template (orelha interna, rim) nunca entram;
+  - os créditos ficam ao lado do Atlas, em "Sobre e créditos" e em `public/atlas/LICENSE.txt`.
+- **Desempenho:**
+  - o three.js (~270 KB comprimido) e a cena só carregam quando o 3D abre (`next/dynamic`);
+  - o modelo baixa junto com esse código, não depois;
+  - a cena só redesenha quando algo muda (`frameloop="demand"`), poupando a bateria;
+  - o service worker guarda os modelos depois da primeira vez (cache `atlas-models`, por versão).
+- **Sem o modelo:** enquanto ele baixa, ou offline antes do primeiro download, aparecem formas simples no lugar de cada estrutura, com os mesmos pontos.
+- **Modo 2D:**
+  - entra sozinho sem WebGL, com menos de 2 GB de memória ou com 2 núcleos ou menos;
+  - entra também por escolha (guardada no aparelho) e se o 3D falhar;
+  - usa ilustrações próprias com os mesmos pontos tocáveis.
+- **Rótulos:** botões numa camada por cima do canvas, posicionados onde a estrutura está na tela a cada quadro. No corpo, o nome sai para a esquerda, longe dos botões laterais.
+- **Integrações:**
+  - "Gerar questões sobre isto" abre o criador de teste com os fatos como fonte (`?atlas=femur`) e cada questão cita "Atlas 3D · Fêmur";
+  - "Salvar no caderno" cria uma página no caderno "Atlas 3D";
+  - a aba Atlas 3D da matéria liga as estruturas pelo nome da matéria (Anatomia, Fisiologia, Histologia, Biologia Celular, Neurociências);
+  - a busca do Início acha estruturas pelo nome e pelos fatos.
+- **Sem migração:** a fonte da questão (`{ "atlas": "femur", "excerpt": … }`) cabe na coluna `questions.source`, que já é JSON.
+
 ## Estrutura
 
 ```
@@ -411,11 +443,15 @@ app/                  rotas (App Router); (app) com menu, (full) em tela cheia
   design/             página de componentes
 components/ui/        componentes-base
 components/layout/    AppShell, navegação, instalação, tema
-features/             telas e lógica por módulo (auth, onboarding, perfil, matérias, foco, arquivos, estudo, caderno, extensão)
+features/             telas e lógica por módulo (auth, onboarding, perfil, matérias, foco, arquivos, estudo, caderno, extensão,
+                      grupos, atlas)
+content/atlas/        estruturas do Atlas 3D e os fatos de cada uma (revisáveis)
+public/atlas/         modelos 3D convertidos (CC BY-SA 4.0) e a licença
+scripts/atlas/        conversão dos modelos do Z-Anatomy (Blender + Meshopt)
 lib/                  tema, PWA, datas, cores, Supabase, regras de login e perfil; extract/ (leitura de PDF, Word, slides e OCR);
                       ai/ (provedores, prompts, schemas, cota); study/ (correção, resumo, PDFs);
                       ink/ (traços, desenho, câmera, caneta e palma, borracha e seleção); notebook/ (modelo, sincronização, PDF);
-                      extension/ (modelo, horários de São Paulo, relatório em PDF)
+                      extension/ (modelo, horários de São Paulo, relatório em PDF); atlas/ (estruturas, busca, fonte das questões)
 proxy.ts              renova o cookie da sessão (Next 16: antigo middleware)
 supabase/             config local, migrações, seed, testes de RLS e modelo de e-mail
 tests/unit/           Vitest
@@ -425,4 +461,4 @@ design-reference/     mockups aprovados (somente leitura)
 
 ## Próximas seções deste README
 
-Chegam com as fases correspondentes: grupos e ranking (fase 9).
+Chegam com a fase 11 (acabamento): notificações, exportar e apagar os dados, auditoria de acessibilidade e desempenho.

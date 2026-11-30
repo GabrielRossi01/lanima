@@ -18,6 +18,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Component, useId, useRef, useState, type ReactNode } from "react";
+import { preload } from "react-dom";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -39,6 +40,7 @@ import {
 } from "@/lib/atlas/model";
 import { newTestHref } from "@/lib/study/links";
 import { SUBJECT_BG } from "@/lib/subjects/colors";
+import { modelUrl } from "./model-nodes";
 import { SaveStructureSheet } from "./save-structure-sheet";
 import { Stage2D } from "./stage-2d";
 import type { StageControls } from "./stage-3d";
@@ -123,6 +125,13 @@ export default function AtlasView() {
   const [xray, setXray] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const controls = useRef<StageControls | null>(null);
+  // The model downloads beside the 3D code, not after it (same request as the loader's: a fetch,
+  // same-origin credentials). Under the muscles the skeleton shows too.
+  if (mode === "3d" && (layer === "ossos" || layer === "musculos")) {
+    for (const model of layer === "musculos" ? (["musculos", "ossos"] as const) : (["ossos"] as const)) {
+      preload(modelUrl(model), { as: "fetch", crossOrigin: "anonymous" });
+    }
+  }
 
   const structure = structureById(selected);
   const labelled = structuresOf(layer)

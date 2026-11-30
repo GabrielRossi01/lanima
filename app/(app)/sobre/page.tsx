@@ -20,12 +20,14 @@ const ATLAS_CREDITS = [
     detail: "ossos e músculos, convertidos e simplificados para o app",
     license: { name: "CC BY-SA 4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br" },
     url: "https://github.com/Z-Anatomy/Models-of-human-anatomy",
+    site: "site do Z-Anatomy",
   },
   {
     name: "BodyParts3D, The Database Center for Life Science",
     detail: "origem dos modelos do Z-Anatomy",
     license: { name: "CC BY-SA 2.1 Japan", url: "https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en" },
     url: "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html",
+    site: "site do BodyParts3D",
   },
 ];
 
@@ -48,7 +50,7 @@ export default function Page() {
                 </a>{" "}
                 · {c.detail} ·{" "}
                 <a href={c.url} target="_blank" rel="noreferrer">
-                  página original
+                  {c.site}
                 </a>
               </span>
             </li>
