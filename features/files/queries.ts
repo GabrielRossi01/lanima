@@ -47,11 +47,16 @@ function toStoredFile(row: FileRow & { documents: DocumentRow[] | DocumentRow | 
   return { ...file, kind: file.kind as FileKind, document: document as StoredFile["document"] };
 }
 
-export async function fetchFiles(): Promise<StoredFile[]> {
+/**
+ * Only hers: a team of an extension project may read a file someone tied to the project, and
+ * that file belongs to its owner's Arquivos, not to hers.
+ */
+export async function fetchFiles(userId: string): Promise<StoredFile[]> {
   const rows = check(
     await getSupabase()
       .from("files")
       .select(`*, documents(${DOCUMENT_COLUMNS})`)
+      .eq("user_id", userId)
       .order("created_at", { ascending: false }),
   );
   return rows.map(toStoredFile);
@@ -66,7 +71,7 @@ export function useFiles() {
   return useQuery({
     queryKey: filesKey(userId),
     enabled: Boolean(userId),
-    queryFn: fetchFiles,
+    queryFn: () => fetchFiles(userId!),
     refetchInterval: (query) => (query.state.data?.some((f) => f.document?.status === "extraindo") ? 15_000 : false),
   });
 }

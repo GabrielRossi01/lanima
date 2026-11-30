@@ -3,17 +3,66 @@ import { daysBetween, isIsoDate, type IsoDate } from "@/lib/dates/calendar";
 import type { Database } from "@/lib/supabase/database.types";
 
 /**
- * The extension project (section 7.8): one account's project with a board, hours, a schedule,
- * photos and documents. The rules here mirror the database's (supabase/migrations/
- * 20261128000001_extension.sql), so a form says what's wrong before anything is sent.
+ * The extension project (section 7.8): a team's project with a board, hours, a schedule, photos
+ * and documents. The rules here mirror the database's (supabase/migrations/
+ * 20261128000001_extension.sql and 20261130000001_extension_team.sql), so a form says what's
+ * wrong before anything is sent.
  */
 
 type Tables = Database["public"]["Tables"];
+type Functions = Database["public"]["Functions"];
 export type ProjectRow = Tables["extension_projects"]["Row"];
 export type TaskRow = Tables["extension_tasks"]["Row"];
 export type HoursRow = Tables["extension_hours"]["Row"];
 export type EventRow = Tables["extension_events"]["Row"];
 export type PhotoRow = Tables["extension_photos"]["Row"];
+/** The generated types say every column of a function's table is set; a photo may not be. */
+export type TeamPerson = Omit<Functions["extension_team"]["Returns"][number], "avatar_path"> & {
+  avatar_path: string | null;
+};
+export type ProjectPreview = Functions["extension_project_preview"]["Returns"][number];
+
+// ---------------------------------------------------------------------------------------------
+// Team (20261130000001_extension_team.sql)
+// ---------------------------------------------------------------------------------------------
+
+export const MAX_TEAM = 10;
+
+/** The link that invites to a project: /entrar/projeto/HIP-7Q3. */
+export function projectInviteHref(code: string): string {
+  return `/entrar/projeto/${encodeURIComponent(code)}`;
+}
+
+/** Whether she coordinates the project (its creator, or who took over). */
+export function coordinates(project: Pick<ProjectRow, "user_id">, userId: string | undefined): boolean {
+  return Boolean(userId) && project.user_id === userId;
+}
+
+/** The members, in the order they joined (who left something registered but left, not). */
+export function teamMembers<T extends Pick<TeamPerson, "is_member">>(people: readonly T[]): T[] {
+  return people.filter((p) => p.is_member);
+}
+
+/** "Equipe de 4", or nothing while it is one person. */
+export function teamLabel(members: number): string | null {
+  return members > 1 ? `Equipe de ${members}` : null;
+}
+
+/** Who takes over when the coordinator leaves: the member who joined first after her. */
+export function nextCoordinator<T extends Pick<TeamPerson, "is_member" | "is_coordinator" | "name">>(
+  people: readonly T[],
+): T | null {
+  return teamMembers(people).find((p) => !p.is_coordinator) ?? null;
+}
+
+/** A team error said plainly, else null (the usual message then). */
+export function teamErrorMessage(code: string | undefined): string | null {
+  if (code === "LQ023") return "Muitos códigos errados. Tente de novo daqui a uma hora.";
+  if (code === "LQ024") return `Esta equipe já tem ${MAX_TEAM} pessoas, o máximo.`;
+  if (code === "LQ025") return "Só quem está na equipe pode ser responsável.";
+  if (code === "42501") return "Só quem coordena o projeto pode fazer isso.";
+  return null;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Projects

@@ -8,11 +8,13 @@ import {
   ChevronDown,
   FileDown,
   ImagePlus,
+  LogOut,
   Share2,
   MoreHorizontal,
   Pencil,
   Plus,
   Trash2,
+  UserPlus,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
@@ -27,9 +29,13 @@ import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { todayIn, type IsoDate } from "@/lib/dates/calendar";
 import {
+  coordinates,
+  nextCoordinator,
   pickProject,
   shortDay,
   sortProjects,
+  teamLabel,
+  teamMembers,
   type EventRow,
   type ProjectRow,
   type TaskRow,
@@ -46,19 +52,33 @@ import { DocumentsTab } from "./documents-tab";
 import { EventSheet } from "./event-sheet";
 import { GalleryPreviewCard, GalleryTab, projectPhotos } from "./gallery-tab";
 import { HoursSheet, projectHours } from "./hours-sheet";
+import { JoinProjectForm } from "./join-project";
 import { useOutbox } from "./outbox";
 import { PhotoViewer } from "./photo-viewer";
 import { chooseProject, loadChosenProject, useChosenProject } from "./prefs";
 import { ProjectFormSheet } from "./project-form-sheet";
-import { useArchiveProject, useDeleteProject, useEvents, useHours, usePhotos, useProjects, useTasks } from "./queries";
+import {
+  teamError,
+  useArchiveProject,
+  useDeleteProject,
+  useEvents,
+  useHours,
+  useLeaveProject,
+  usePhotos,
+  useProjects,
+  useTasks,
+  useTeam,
+} from "./queries";
 import { ScheduleTab } from "./schedule-tab";
 import { TaskSheet } from "./task-sheet";
+import { shareProjectInvite, TeamTab } from "./team-tab";
 
 const TABS = [
   { value: "quadro", label: "Quadro" },
   { value: "galeria", label: "Galeria" },
   { value: "cronograma", label: "Cronograma" },
   { value: "documentos", label: "Documentos" },
+  { value: "equipe", label: "Equipe" },
 ] as const;
 
 type TaskEditing = { task: TaskRow | null; status: TaskStatus } | null;
@@ -94,9 +114,13 @@ export function ExtensionView() {
   const [taskEditing, setTaskEditing] = useState<TaskEditing>(null);
   const [registering, setRegistering] = useState(false);
   const [eventEditing, setEventEditing] = useState<{ event: EventRow | null } | null>(null);
+  const [leaving, setLeaving] = useState(false);
   const queue = useOutbox((s) => s.items);
   const archive = useArchiveProject();
   const remove = useDeleteProject();
+  const leave = useLeaveProject();
+  const current = projects.data ? pickProject(projects.data, chosen) : null;
+  const team = useTeam(current?.id);
 
   // A link from the search or Início (?projeto=) opens that project, and it stays the chosen one.
   const linkedProject = params.get("projeto");
@@ -123,7 +147,7 @@ export function ExtensionView() {
     );
   }
 
-  const project = pickProject(projects.data!, chosen);
+  const project = current;
   const formSheet = (
     <ProjectFormSheet
       open={creating || editingProject}
@@ -145,11 +169,19 @@ export function ExtensionView() {
           title="Seu projeto de extensão"
           description="Organize as tarefas, as horas, as fotos e os encontros do projeto num lugar só, até a entrega do relatório."
           action={
-            <div className="flex flex-col items-center gap-2">
+            <div className="flex w-full max-w-xs flex-col items-center gap-2">
               <Button icon={Plus} onClick={() => setCreating(true)} disabled={!online}>
                 Criar projeto
               </Button>
               {!online && <p className="type-caption m-0 text-fg-2">Para criar um projeto, conecte-se à internet.</p>}
+              <p className="type-caption mt-3 mb-0 text-fg-2">Alguém da turma já criou o projeto?</p>
+              <JoinProjectForm
+                online={online}
+                onJoined={(id) => {
+                  chooseProject(id);
+                  setTab("equipe");
+                }}
+              />
             </div>
           }
         />
@@ -209,7 +241,13 @@ export function ExtensionView() {
     }
   }
 
+  const leads = coordinates(project, userId);
+  const people = team.data;
+  const members = people ? teamMembers(people) : [];
+  const alone = members.length <= 1;
+  const heir = people ? nextCoordinator(people) : null;
   const subtitle = [
+    teamLabel(members.length),
     project.advisor && `Orientação: ${project.advisor}`,
     project.due_date && `entrega final em ${shortDay(project.due_date)}`,
   ]
@@ -253,6 +291,11 @@ export function ExtensionView() {
           {tab === "cronograma" && (
             <Button icon={Plus} onClick={() => setEventEditing({ event: null })} disabled={!online}>
               Novo encontro
+            </Button>
+          )}
+          {tab === "equipe" && (
+            <Button icon={UserPlus} onClick={() => void shareProjectInvite(project)}>
+              Convidar
             </Button>
           )}
           <IconButton icon={MoreHorizontal} label="Mais ações do projeto" onClick={() => setMenuOpen(true)} />
@@ -316,6 +359,15 @@ export function ExtensionView() {
         </TabPanel>
         <TabPanel value="documentos">
           <DocumentsTab projectId={project.id} />
+        </TabPanel>
+        <TabPanel value="equipe">
+          <TeamTab
+            project={project}
+            people={people}
+            leads={leads}
+            online={online}
+            onLeave={() => (alone && leads ? setDeleting(true) : setLeaving(true))}
+          />
         </TabPanel>
       </Tabs>
 
@@ -388,6 +440,10 @@ export function ExtensionView() {
           setSwitching(false);
           setCreating(true);
         }}
+        onJoined={() => {
+          setSwitching(false);
+          setTab("equipe");
+        }}
         online={online}
       />
 
@@ -406,44 +462,64 @@ export function ExtensionView() {
             disabled={exporting}
             onClick={() => void exportReport("compartilhar")}
           />
-          <MenuItem
-            icon={Pencil}
-            label="Editar projeto"
-            disabled={!online}
-            onClick={() => {
-              setMenuOpen(false);
-              setEditingProject(true);
-            }}
-          />
-          <MenuItem
-            icon={project.archived_at ? ArchiveRestore : Archive}
-            label={project.archived_at ? "Reativar projeto" : "Arquivar projeto"}
-            disabled={!online}
-            onClick={() => {
-              setMenuOpen(false);
-              const archived = !project.archived_at;
-              archive.mutate(
-                { id: project.id, archived },
-                {
-                  onSuccess: () =>
-                    toast({ title: archived ? "Projeto arquivado" : "Projeto reativado", tone: "success" }),
-                  onError: (error) =>
-                    toast({ title: "Não foi possível salvar", description: friendlyError(error), tone: "danger" }),
-                },
-              );
-            }}
-          />
-          <MenuItem
-            icon={Trash2}
-            label="Excluir projeto"
-            danger
-            disabled={!online}
-            onClick={() => {
-              setMenuOpen(false);
-              setDeleting(true);
-            }}
-          />
+          {leads ? (
+            <>
+              <MenuItem
+                icon={Pencil}
+                label="Editar projeto"
+                disabled={!online}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setEditingProject(true);
+                }}
+              />
+              <MenuItem
+                icon={project.archived_at ? ArchiveRestore : Archive}
+                label={project.archived_at ? "Reativar projeto" : "Arquivar projeto"}
+                disabled={!online}
+                onClick={() => {
+                  setMenuOpen(false);
+                  const archived = !project.archived_at;
+                  archive.mutate(
+                    { id: project.id, archived },
+                    {
+                      onSuccess: () =>
+                        toast({ title: archived ? "Projeto arquivado" : "Projeto reativado", tone: "success" }),
+                      onError: (error) =>
+                        toast({ title: "Não foi possível salvar", description: friendlyError(error), tone: "danger" }),
+                    },
+                  );
+                }}
+              />
+              <MenuItem
+                icon={Trash2}
+                label="Excluir projeto"
+                danger
+                disabled={!online}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setDeleting(true);
+                }}
+              />
+            </>
+          ) : (
+            <MenuItem
+              icon={LogOut}
+              label="Sair do projeto"
+              danger
+              disabled={!online}
+              onClick={() => {
+                setMenuOpen(false);
+                setLeaving(true);
+              }}
+            />
+          )}
         </ul>
+        {!leads && (
+          <p className="type-caption mt-3 mb-0 text-fg-2">
+            Só quem coordena o projeto muda os dados dele, arquiva ou exclui.
+          </p>
+        )}
         {!online && <p className="type-caption mt-3 mb-0 text-fg-2">Para mudar o projeto, conecte-se à internet.</p>}
       </Sheet>
 
@@ -452,8 +528,8 @@ export function ExtensionView() {
         title="Excluir o projeto?"
         description={
           <>
-            “{project.name}” sai do Lanima com as tarefas, as horas, os encontros e as fotos. Os documentos continuam em
-            Arquivos.
+            “{project.name}” sai do Lanima com as tarefas, as horas, os encontros e as fotos
+            {alone ? "" : ", para toda a equipe"}. Os documentos continuam em Arquivos de quem os enviou.
           </>
         }
         confirmLabel="Excluir projeto"
@@ -471,6 +547,35 @@ export function ExtensionView() {
               toast({ title: "Não foi possível excluir", description: friendlyError(error), tone: "danger" }),
           })
         }
+      />
+
+      <ConfirmDialog
+        open={leaving}
+        title="Sair do projeto?"
+        description={
+          <>
+            Você deixa de ver “{project.name}”. As horas e fotos que registrou ficam no projeto, com o seu nome.
+            {leads && heir ? ` ${heir.name || "Quem entrou primeiro"} passa a coordenar.` : ""}
+          </>
+        }
+        confirmLabel="Sair do projeto"
+        danger
+        busy={leave.isPending}
+        onClose={() => setLeaving(false)}
+        onConfirm={() => {
+          const name = project.name;
+          leave
+            .mutateAsync(project.id)
+            .then(() => {
+              setLeaving(false);
+              chooseProject(null);
+              setTab("quadro");
+              toast({ title: "Você saiu do projeto", description: name });
+            })
+            .catch((error: unknown) =>
+              toast({ title: "Não foi possível sair", description: teamError(error), tone: "danger" }),
+            );
+        }}
       />
 
       {formSheet}
@@ -515,6 +620,7 @@ function ProjectSwitcher({
   projects,
   current,
   onNew,
+  onJoined,
   online,
 }: {
   open: boolean;
@@ -522,6 +628,8 @@ function ProjectSwitcher({
   projects: readonly ProjectRow[];
   current: string;
   onNew: () => void;
+  /** Joined a team by its code: the switcher closes on its Equipe tab. */
+  onJoined: () => void;
   online: boolean;
 }) {
   return (
@@ -553,10 +661,17 @@ function ProjectSwitcher({
           );
         })}
       </ul>
-      <div className="mt-3 border-t border-line pt-3">
-        <Button variant="secondary" icon={Plus} onClick={onNew} disabled={!online}>
+      <div className="mt-3 flex flex-col gap-4 border-t border-line pt-3">
+        <Button variant="secondary" icon={Plus} onClick={onNew} disabled={!online} className="self-start">
           Novo projeto
         </Button>
+        <JoinProjectForm
+          online={online}
+          onJoined={(id) => {
+            chooseProject(id);
+            onJoined();
+          }}
+        />
       </div>
     </Sheet>
   );

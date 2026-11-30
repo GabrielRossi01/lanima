@@ -93,6 +93,12 @@ describe("safeNextPath", () => {
     expect(safeNextPath("/entrar/BIO-4K2/x")).toBe(DEFAULT_AFTER_SIGN_IN);
     expect(safeNextPath("/entrar/BIO-4K2?proxima=//evil.com")).toBe(DEFAULT_AFTER_SIGN_IN);
   });
+
+  it("volta para o convite de um projeto de extensão", () => {
+    expect(safeNextPath("/entrar/projeto/HIP-7Q3")).toBe("/entrar/projeto/HIP-7Q3");
+    expect(safeNextPath("/entrar/projeto/HIP-7Q3/x")).toBe(DEFAULT_AFTER_SIGN_IN);
+    expect(safeNextPath("/entrar/outra/HIP-7Q3")).toBe(DEFAULT_AFTER_SIGN_IN);
+  });
 });
 
 describe("perfil", () => {

@@ -58,7 +58,7 @@ export function InviteScreen() {
     );
   }
 
-  const group = preview.group;
+  const group = preview.data;
   const here = encodeURIComponent(inviteHref(code));
 
   async function enter(switchGroup: boolean) {

@@ -3,19 +3,23 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/auth-provider";
 import { readLocal, writeLocal } from "@/lib/db/local";
-import type {
-  EventKind,
-  EventRow,
-  HoursRow,
-  PhotoRow,
-  ProjectForm,
-  ProjectRow,
-  TaskForm,
-  TaskRow,
-  TaskStatus,
+import {
+  type EventKind,
+  type EventRow,
+  type HoursRow,
+  type PhotoRow,
+  type ProjectForm,
+  type ProjectPreview,
+  type ProjectRow,
+  type TaskForm,
+  type TaskRow,
+  type TaskStatus,
+  type TeamPerson,
+  teamErrorMessage,
 } from "@/lib/extension/model";
+import { useOneRead } from "@/lib/hooks/use-one-read";
 import { getSupabase } from "@/lib/supabase/client";
-import { DataError } from "@/lib/supabase/errors";
+import { DataError, friendlyError } from "@/lib/supabase/errors";
 import { keepPhoto, PHOTOS_BUCKET } from "./outbox";
 
 /**
@@ -29,6 +33,8 @@ export const tasksKey = (userId: string | undefined) => ["extension-tasks", user
 export const hoursKey = (userId: string | undefined) => ["extension-hours", userId] as const;
 export const eventsKey = (userId: string | undefined) => ["extension-events", userId] as const;
 export const photosKey = (userId: string | undefined) => ["extension-photos", userId] as const;
+export const teamKey = (userId: string | undefined, projectId: string) =>
+  ["extension-team", userId, projectId] as const;
 /** A photo's file as an object URL (not persisted: it lives in the device's photo store). */
 const photoFileKey = (userId: string | undefined, id: string) => ["extension-photo-file", userId, id] as const;
 
@@ -166,10 +172,11 @@ export function useDeleteProject() {
   return useMutation({
     mutationFn: async (id: string) => {
       const supabase = getSupabase();
-      // The photos' files go too: the rows leave with the project, the files would only take space.
+      // The photos' files go too (the team's, in each author's folder): first, because what lets the
+      // coordinator remove them is their rows, which leave with the project.
       const photos = check(await supabase.from("extension_photos").select("id, storage_path").eq("project_id", id));
-      check(await supabase.from("extension_projects").delete().eq("id", id));
       if (photos.length > 0) await supabase.storage.from(PHOTOS_BUCKET).remove(photos.map((p) => p.storage_path));
+      check(await supabase.from("extension_projects").delete().eq("id", id));
       if (userId) await writeLocal(userId, (db) => db.extensionPhotos.where({ userId, projectId: id }).delete());
     },
     onSuccess: () =>
@@ -412,6 +419,95 @@ export function useDeletePhoto() {
       if (userId) await writeLocal(userId, (db) => db.extensionPhotos.delete([userId, id]));
     },
   );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Team: joining by code, leaving, the coordinator's actions
+// ---------------------------------------------------------------------------------------------
+
+/** A team error said plainly (full, wrong codes, not the coordinator), else the usual one. */
+export function teamError(error: unknown): string {
+  const code = error instanceof DataError ? error.code : undefined;
+  return teamErrorMessage(code) ?? friendlyError(error);
+}
+
+/** The people of a project: members (in the order they joined) and who left something there. */
+export function useTeam(projectId: string | undefined) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: teamKey(userId, projectId ?? ""),
+    enabled: Boolean(userId && projectId),
+    queryFn: async (): Promise<TeamPerson[]> =>
+      check(await getSupabase().rpc("extension_team", { p_project: projectId! })),
+  });
+}
+
+/** The project of a code (null: none), signed out too; initials only when signed in. */
+export async function fetchProjectPreview(code: string): Promise<ProjectPreview | null> {
+  return check(await getSupabase().rpc("extension_project_preview", { p_code: code }))[0] ?? null;
+}
+
+/** The invite page's project, read once outside the query cache (see useOneRead). */
+export function useProjectPreview(code: string, ready: boolean, signedIn: boolean, attempt: number) {
+  return useOneRead(`${code}|${signedIn}|${attempt}`, ready, () => fetchProjectPreview(code));
+}
+
+/** Everything of the extension, read again (another project came in or went away). */
+function useRefreshExtension() {
+  const userId = useUserId();
+  const queryClient = useQueryClient();
+  return () =>
+    queryClient.invalidateQueries({
+      predicate: (q) => String(q.queryKey[0]).startsWith("extension-") && q.queryKey[1] === userId,
+    });
+}
+
+/** Joins the project of a code; returns its id, or null when no project has it. */
+export function useJoinProject() {
+  const refresh = useRefreshExtension();
+  return useMutation({
+    mutationFn: async (code: string): Promise<string | null> =>
+      check(await getSupabase().rpc("join_extension_project", { p_code: code })),
+    onSuccess: (id) => (id ? refresh() : undefined),
+  });
+}
+
+export function useLeaveProject() {
+  const userId = useUserId();
+  const refresh = useRefreshExtension();
+  return useMutation({
+    mutationFn: async (projectId: string) => {
+      check(await getSupabase().rpc("leave_extension_project", { p_project: projectId }));
+      // The photos of the project kept on this device are not hers to keep.
+      if (userId) await writeLocal(userId, (db) => db.extensionPhotos.where({ userId, projectId }).delete());
+    },
+    onSuccess: () => refresh(),
+  });
+}
+
+export function useRemoveTeamMember() {
+  const userId = useUserId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ projectId, memberId }: { projectId: string; memberId: string }) =>
+      check(await getSupabase().rpc("remove_extension_member", { p_project: projectId, p_user: memberId })),
+    onSuccess: (_data, { projectId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: teamKey(userId, projectId) }),
+        queryClient.invalidateQueries({ queryKey: tasksKey(userId) }),
+      ]),
+  });
+}
+
+/** A new code: the old one (and its link) stops working. */
+export function useRenewProjectCode() {
+  const userId = useUserId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (projectId: string): Promise<string> =>
+      check(await getSupabase().rpc("renew_extension_code", { p_project: projectId })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectsKey(userId) }),
+  });
 }
 
 // ---------------------------------------------------------------------------------------------

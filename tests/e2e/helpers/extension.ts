@@ -117,3 +117,33 @@ export async function projectsOf(account: TestAccount) {
   if (error) throw error;
   return data;
 }
+
+/** People joining the project's team "on their devices", a second apart (who is oldest is known). */
+export async function seedTeam(projectId: string, members: readonly TestAccount[]) {
+  const start = Date.now();
+  const { error } = await adminClient()
+    .from("extension_members")
+    .insert(
+      members.map((m, i) => ({
+        project_id: projectId,
+        user_id: m.id,
+        joined_at: new Date(start + (i + 1) * 1000).toISOString(),
+      })),
+    );
+  if (error) throw error;
+}
+
+/** Who is in the team, oldest first, and who coordinates. */
+export async function teamOf(projectId: string) {
+  const [{ data: members, error }, { data: project, error: projectError }] = await Promise.all([
+    adminClient().from("extension_members").select("user_id").eq("project_id", projectId).order("joined_at"),
+    adminClient().from("extension_projects").select("user_id, invite_code").eq("id", projectId).maybeSingle(),
+  ]);
+  if (error) throw error;
+  if (projectError) throw projectError;
+  return {
+    members: members.map((m) => m.user_id),
+    coordinator: project?.user_id ?? null,
+    code: project?.invite_code ?? null,
+  };
+}

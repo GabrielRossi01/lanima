@@ -9,8 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Field, SelectField } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "@/components/ui/toast";
-import { clearPendingInvite, readPendingInvite } from "@/features/groups/pending-invite";
-import { groupError, useJoinGroup } from "@/features/groups/queries";
+import { chooseProject } from "@/features/extension/prefs";
+import { fetchProjectPreview, teamError, useJoinProject } from "@/features/extension/queries";
+import { clearPendingInvite, readPendingInvite, type InviteKind } from "@/features/groups/pending-invite";
+import { fetchGroupPreview, groupError, useJoinGroup } from "@/features/groups/queries";
 import { AvatarPicker } from "@/features/profile/avatar-picker";
 import { useAvatarUrl, useProfile, useUpdateProfile } from "@/features/profile/queries";
 import { useCreateSubjects } from "@/features/subjects/queries";
@@ -35,7 +37,7 @@ import {
   SUGGESTED_SUBJECTS,
   type SubjectDraft,
 } from "@/lib/subjects/suggestions";
-import { friendlyError } from "@/lib/supabase/errors";
+import { DataError, friendlyError } from "@/lib/supabase/errors";
 import { FeatureList, StepHeader, StepTitle, type Step } from "./steps";
 
 function WelcomeStep({ onNext }: { onNext: () => void }) {
@@ -274,10 +276,29 @@ function GoalStep({ onBack }: { onBack: () => void }) {
   const { mode, promptInstall } = useInstall();
   const [goal, setGoal] = useState(profile?.daily_focus_goal_min ?? FOCUS_GOAL.default);
   const [installOpen, setInstallOpen] = useState(false);
-  // An invite opened before the account was made is already filled in (pending-invite).
-  const [code, setCode] = useState(readPendingInvite);
+  // An invite opened before the account was made is already filled in (pending-invite): a group's
+  // or an extension project's.
+  const [pending] = useState(readPendingInvite);
+  const [code, setCode] = useState(pending?.code ?? "");
   const [codeError, setCodeError] = useState<string | undefined>();
-  const join = useJoinGroup();
+  const joinGroup = useJoinGroup();
+  const joinProject = useJoinProject();
+  const joining = joinGroup.isPending || joinProject.isPending;
+
+  /** Joins whatever the code is of; null when it is of nothing (counted as a wrong code). */
+  async function joinInvite(typed: string): Promise<InviteKind | null> {
+    let kind = pending?.code === typed ? pending.kind : null;
+    if (!kind) {
+      if (await fetchGroupPreview(typed)) kind = "grupo";
+      else if (await fetchProjectPreview(typed)) kind = "projeto";
+    }
+    if (kind === "projeto") {
+      const id = await joinProject.mutateAsync(typed);
+      if (id) chooseProject(id);
+      return id ? "projeto" : null;
+    }
+    return (await joinGroup.mutateAsync({ code: typed })) ? "grupo" : null;
+  }
 
   async function finish() {
     const parsed = code.trim() ? codeSchema.safeParse(code) : null;
@@ -285,21 +306,33 @@ function GoalStep({ onBack }: { onBack: () => void }) {
       setCodeError(parsed.error.issues[0]?.message);
       return;
     }
-    // The group first: once the onboarding is saved, the gate takes her to Início, which then
+    // The invite first: once the onboarding is saved, the gate takes her to Início, which then
     // already shows the group's ranking. It is a bonus: a wrong code doesn't hold the onboarding back.
     if (parsed?.success) {
       try {
-        const joined = await join.mutateAsync({ code: parsed.data });
+        const joined = await joinInvite(parsed.data);
         if (joined) {
           clearPendingInvite();
           // Saving the rest may fail: "Concluir" again must not try to join a second time.
           setCode("");
-          toast({ title: "Você entrou no grupo", tone: "success" });
+          toast({
+            title: joined === "grupo" ? "Você entrou no grupo" : "Você entrou na equipe do projeto",
+            tone: "success",
+          });
         } else {
-          toast({ title: "Código de grupo não encontrado", description: "Entre depois em Grupo e ranking." });
+          toast({
+            title: "Código não encontrado",
+            description: "Entre depois em Grupo e ranking ou em Extensão.",
+          });
         }
       } catch (error) {
-        toast({ title: "Não foi possível entrar no grupo", description: groupError(error), tone: "danger" });
+        // A full team says so; the rest (full group, already in a group, wrong codes) as the groups do.
+        const full = error instanceof DataError && error.code === "LQ024";
+        toast({
+          title: "Não foi possível entrar",
+          description: full ? teamError(error) : groupError(error),
+          tone: "danger",
+        });
       }
     }
     try {
@@ -354,7 +387,7 @@ function GoalStep({ onBack }: { onBack: () => void }) {
         </div>
       </div>
       <Field
-        label="Código do grupo de estudos (opcional)"
+        label="Código de convite (opcional)"
         placeholder="Ex.: BIO-4K2"
         value={code}
         autoCapitalize="characters"
@@ -365,15 +398,15 @@ function GoalStep({ onBack }: { onBack: () => void }) {
           setCodeError(undefined);
         }}
         error={codeError}
-        hint="Se a turma tem um grupo no Lanima, entre agora. Dá para entrar depois, em Grupo e ranking."
+        hint="De um grupo de estudos ou de um projeto de extensão. Dá para entrar depois, em Grupo e ranking ou em Extensão."
       />
       <div className="flex-1" />
       <div className="flex items-center justify-between gap-3">
         <Button variant="ghost" onClick={onBack} disabled={update.isPending}>
           Voltar
         </Button>
-        <Button onClick={finish} disabled={update.isPending || join.isPending}>
-          {update.isPending || join.isPending ? "Salvando…" : "Concluir"}
+        <Button onClick={finish} disabled={update.isPending || joining}>
+          {update.isPending || joining ? "Salvando…" : "Concluir"}
         </Button>
       </div>
       <InstallSheet

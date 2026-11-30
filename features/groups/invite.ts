@@ -23,11 +23,18 @@ export async function copyText(text: string, done: string): Promise<void> {
  * copied instead.
  */
 export async function shareInvite(code: string, groupName: string): Promise<void> {
-  const url = inviteUrl(code);
-  const text = `Entre no meu grupo de estudos “${groupName}” no Lanima. Código: ${code}`;
+  await shareLink({
+    url: inviteUrl(code),
+    title: "Convite para o grupo de estudos",
+    text: `Entre no meu grupo de estudos “${groupName}” no Lanima. Código: ${code}`,
+  });
+}
+
+/** The system's share sheet with a link (an invite); where there is none, the link is copied. */
+export async function shareLink({ url, title, text }: { url: string; title: string; text: string }): Promise<void> {
   if (typeof navigator.share === "function") {
     try {
-      await navigator.share({ title: "Convite para o grupo de estudos", text, url });
+      await navigator.share({ title, text, url });
       return;
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;

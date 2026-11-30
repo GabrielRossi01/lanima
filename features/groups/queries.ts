@@ -1,8 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 import { useAuth } from "@/features/auth/auth-provider";
+import { useOneRead } from "@/lib/hooks/use-one-read";
 import {
   type ActivityRow,
   groupErrorMessage,
@@ -29,31 +29,15 @@ export const rankingKey = (userId: string | undefined, groupId: string, period: 
 export const activityKey = (userId: string | undefined) => ["group-activity", userId] as const;
 
 type GroupPreview = Functions["group_preview"]["Returns"][number];
-export type PreviewState =
-  { status: "loading" } | { status: "failed" } | { status: "done"; group: GroupPreview | null };
 
-/**
- * The invite page: the group's name and size (signed out too), and initials when signed in. Read
- * once, outside the query cache: signed out, AuthProvider clears that cache (once the session is
- * known and once the saved lists are restored), and a read caught in it never finished.
- */
+/** The group of a code (null: none), signed out too; initials only when signed in. */
+export async function fetchGroupPreview(code: string): Promise<GroupPreview | null> {
+  return check(await getSupabase().rpc("group_preview", { p_code: code }))[0] ?? null;
+}
+
+/** The invite page's group, read once outside the query cache (see useOneRead). */
 export function useGroupPreview(code: string, ready: boolean, signedIn: boolean, attempt: number) {
-  const key = `${code}|${signedIn}|${attempt}`;
-  const [result, setResult] = useState<{ key: string; state: PreviewState } | null>(null);
-  useEffect(() => {
-    if (!ready) return;
-    let live = true;
-    void getSupabase()
-      .rpc("group_preview", { p_code: code })
-      .then(({ data, error }) => {
-        if (!live) return;
-        setResult({ key, state: error ? { status: "failed" } : { status: "done", group: data?.[0] ?? null } });
-      });
-    return () => {
-      live = false;
-    };
-  }, [code, ready, key]);
-  return result?.key === key ? result.state : ({ status: "loading" } as const);
+  return useOneRead(`${code}|${signedIn}|${attempt}`, ready, () => fetchGroupPreview(code));
 }
 
 /** The group's feed, newest first. */

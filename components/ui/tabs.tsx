@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 interface TabsContextValue {
@@ -43,6 +43,20 @@ interface TabListProps {
 export function TabList({ label, tabs, className }: TabListProps) {
   const { baseId, value, onChange } = useTabs();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // On a phone the strip scrolls sideways: the chosen tab (opened by a link, ?aba=equipe) is kept
+  // in view. Only the strip scrolls, never the page.
+  const selectedIndex = tabs.findIndex((t) => t.value === value);
+  useEffect(() => {
+    const list = listRef.current;
+    const tab = refs.current[selectedIndex];
+    if (!list || !tab) return;
+    const left = tab.offsetLeft - list.offsetLeft;
+    const right = left + tab.offsetWidth;
+    if (left < list.scrollLeft) list.scrollLeft = left;
+    else if (right > list.scrollLeft + list.clientWidth) list.scrollLeft = right - list.clientWidth;
+  }, [selectedIndex]);
 
   function onKeyDown(event: KeyboardEvent, index: number) {
     let next = index;
@@ -58,6 +72,7 @@ export function TabList({ label, tabs, className }: TabListProps) {
 
   return (
     <div
+      ref={listRef}
       role="tablist"
       aria-label={label}
       className={cn("flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]", className)}

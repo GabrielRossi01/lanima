@@ -279,7 +279,7 @@ test.describe("Convite e atividade", () => {
     await page.getByRole("button", { name: "Bioquímica" }).click();
     await page.getByRole("button", { name: "Continuar" }).click();
 
-    const code = page.getByLabel("Código do grupo de estudos (opcional)");
+    const code = page.getByLabel("Código de convite (opcional)");
     await expect(code).toHaveValue(group.invite_code);
     await code.fill("ab");
     await page.getByRole("button", { name: "Concluir" }).click();
