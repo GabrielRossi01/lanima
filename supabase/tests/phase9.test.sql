@@ -88,7 +88,9 @@ select lives_ok($$ select public.join_group((select invite_code from codes)) $$,
 
 -- What they did (written by the server, as the app does).
 reset role;
-select is((select count(*)::integer from public.groups where name = 'Monitoria de Anatomia'), 0, 'his empty group went away');
+-- created_at = now(): only the group made in this test (the local database keeps the E2E ones).
+select is((select count(*)::integer from public.groups where name = 'Monitoria de Anatomia' and created_at = now()), 0,
+  'his empty group went away');
 alter table public.test_attempts disable trigger test_attempts_finish;
 create temporary table today on commit drop as select public.sp_day(now()) as d;
 grant select on today to authenticated;

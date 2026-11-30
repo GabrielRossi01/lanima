@@ -344,7 +344,7 @@ export type Database = {
           starts_at: string;
           title: string;
           updated_at: string;
-          user_id: string;
+          user_id: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -358,7 +358,7 @@ export type Database = {
           starts_at: string;
           title: string;
           updated_at?: string;
-          user_id?: string;
+          user_id?: string | null;
         };
         Update: {
           created_at?: string;
@@ -371,15 +371,15 @@ export type Database = {
           starts_at?: string;
           title?: string;
           updated_at?: string;
-          user_id?: string;
+          user_id?: string | null;
         };
         Relationships: [
           {
-            foreignKeyName: "extension_events_project_id_user_id_fkey";
-            columns: ["project_id", "user_id"];
+            foreignKeyName: "extension_events_project_id_fkey";
+            columns: ["project_id"];
             isOneToOne: false;
             referencedRelation: "extension_projects";
-            referencedColumns: ["id", "user_id"];
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -420,18 +420,45 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "extension_hours_project_id_user_id_fkey";
-            columns: ["project_id", "user_id"];
+            foreignKeyName: "extension_hours_project_id_fkey";
+            columns: ["project_id"];
             isOneToOne: false;
             referencedRelation: "extension_projects";
-            referencedColumns: ["id", "user_id"];
+            referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "extension_hours_task_id_user_id_fkey";
-            columns: ["task_id", "user_id"];
+            foreignKeyName: "extension_hours_task_id_fkey";
+            columns: ["task_id"];
             isOneToOne: false;
             referencedRelation: "extension_tasks";
-            referencedColumns: ["id", "user_id"];
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      extension_members: {
+        Row: {
+          joined_at: string;
+          project_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          joined_at?: string;
+          project_id: string;
+          user_id: string;
+        };
+        Update: {
+          joined_at?: string;
+          project_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "extension_members_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "extension_projects";
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -478,11 +505,11 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "extension_photos_project_id_user_id_fkey";
-            columns: ["project_id", "user_id"];
+            foreignKeyName: "extension_photos_project_id_fkey";
+            columns: ["project_id"];
             isOneToOne: false;
             referencedRelation: "extension_projects";
-            referencedColumns: ["id", "user_id"];
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -493,10 +520,11 @@ export type Database = {
           created_at: string;
           due_date: string | null;
           id: string;
+          invite_code: string;
           name: string;
           required_hours: number;
           updated_at: string;
-          user_id: string;
+          user_id: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -505,10 +533,11 @@ export type Database = {
           created_at?: string;
           due_date?: string | null;
           id?: string;
+          invite_code?: string;
           name: string;
           required_hours?: number;
           updated_at?: string;
-          user_id?: string;
+          user_id?: string | null;
         };
         Update: {
           advisor?: string | null;
@@ -516,12 +545,50 @@ export type Database = {
           created_at?: string;
           due_date?: string | null;
           id?: string;
+          invite_code?: string;
           name?: string;
           required_hours?: number;
           updated_at?: string;
-          user_id?: string;
+          user_id?: string | null;
         };
         Relationships: [];
+      };
+      extension_task_assignees: {
+        Row: {
+          created_at: string;
+          project_id: string;
+          task_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          project_id: string;
+          task_id: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          project_id?: string;
+          task_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "extension_task_assignees_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "extension_projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "extension_task_assignees_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "extension_tasks";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       extension_tasks: {
         Row: {
@@ -537,7 +604,7 @@ export type Database = {
           status: string;
           title: string;
           updated_at: string;
-          user_id: string;
+          user_id: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -553,7 +620,7 @@ export type Database = {
           status?: string;
           title: string;
           updated_at?: string;
-          user_id?: string;
+          user_id?: string | null;
         };
         Update: {
           created_at?: string;
@@ -568,15 +635,15 @@ export type Database = {
           status?: string;
           title?: string;
           updated_at?: string;
-          user_id?: string;
+          user_id?: string | null;
         };
         Relationships: [
           {
-            foreignKeyName: "extension_tasks_project_id_user_id_fkey";
-            columns: ["project_id", "user_id"];
+            foreignKeyName: "extension_tasks_project_id_fkey";
+            columns: ["project_id"];
             isOneToOne: false;
             referencedRelation: "extension_projects";
-            referencedColumns: ["id", "user_id"];
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -630,10 +697,10 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "files_extension_project_fkey";
-            columns: ["extension_project_id", "user_id"];
+            columns: ["extension_project_id"];
             isOneToOne: false;
             referencedRelation: "extension_projects";
-            referencedColumns: ["id", "user_id"];
+            referencedColumns: ["id"];
           },
           {
             foreignKeyName: "files_subject_id_user_id_fkey";
@@ -1383,6 +1450,8 @@ export type Database = {
         };
         Returns: boolean;
       };
+      can_delete_extension_photo: { Args: { p_name: string }; Returns: boolean };
+      can_read_extension_object: { Args: { p_bucket: string; p_name: string }; Returns: boolean };
       clean_invite_code: { Args: { p_code: string }; Returns: string };
       create_group: {
         Args: { p_name: string };
@@ -1393,6 +1462,30 @@ export type Database = {
         }[];
       };
       current_streak: { Args: { p_day: string; p_user: string }; Returns: number };
+      extension_project_preview: {
+        Args: { p_code: string };
+        Returns: {
+          advisor: string;
+          due_date: string;
+          initials: string[];
+          is_member: boolean;
+          member_count: number;
+          name: string;
+        }[];
+      };
+      extension_team: {
+        Args: { p_project: string };
+        Returns: {
+          avatar_path: string;
+          is_coordinator: boolean;
+          is_me: boolean;
+          is_member: boolean;
+          joined_at: string;
+          minutes: number;
+          name: string;
+          user_id: string;
+        }[];
+      };
       group_activity: {
         Args: { p_limit?: number };
         Returns: {
@@ -1429,7 +1522,10 @@ export type Database = {
           name: string;
         }[];
       };
+      is_extension_member: { Args: { p_project: string }; Returns: boolean };
+      join_extension_project: { Args: { p_code: string }; Returns: string };
       join_group: { Args: { p_code: string; p_switch?: boolean }; Returns: string };
+      leave_extension_project: { Args: { p_project: string }; Returns: undefined };
       leave_group: { Args: Record<PropertyKey, never>; Returns: undefined };
       my_group: {
         Args: Record<PropertyKey, never>;
@@ -1457,9 +1553,12 @@ export type Database = {
       ranking_period_start: { Args: { p_period: string; p_today: string }; Returns: string };
       refresh_goals_event: { Args: { p_day: string; p_user: string }; Returns: undefined };
       refresh_streak_event: { Args: { p_day: string; p_user: string }; Returns: undefined };
+      remove_extension_member: { Args: { p_project: string; p_user: string }; Returns: undefined };
       remove_group_member: { Args: { p_user: string }; Returns: undefined };
       rename_group: { Args: { p_name: string }; Returns: undefined };
+      renew_extension_code: { Args: { p_project: string }; Returns: string };
       renew_invite_code: { Args: Record<PropertyKey, never>; Returns: string };
+      require_extension_coordinator: { Args: { p_project: string }; Returns: undefined };
       require_group_admin: { Args: Record<PropertyKey, never>; Returns: string };
       save_extraction: {
         Args: {
