@@ -4,7 +4,7 @@ import { forPdf, shareNotebookPdf, type NotebookPdf } from "@/features/notebook/
 import { downloadFile, loadFonts, longDate } from "@/features/study/export-pdf";
 import { readLocal } from "@/lib/db/local";
 import type { HoursRow, ProjectRow, TaskRow } from "@/lib/extension/model";
-import type { ReportImage } from "@/lib/extension/report";
+import type { ReportImage, ReportInput } from "@/lib/extension/report";
 import { pdfFileName } from "@/lib/study/file-name";
 import { getSupabase } from "@/lib/supabase/client";
 import type { GalleryPhoto } from "./gallery-tab";
@@ -30,7 +30,9 @@ export async function makeReportPdf(input: {
   userId: string;
   project: ProjectRow;
   tasks: readonly TaskRow[];
-  hours: readonly Pick<HoursRow, "worked_on" | "minutes" | "activity">[];
+  hours: readonly (Pick<HoursRow, "worked_on" | "minutes" | "activity"> & { name?: string })[];
+  /** In a team: hers only, or the whole team's (see ReportInput). */
+  scope?: ReportInput["scope"];
   photos: readonly GalleryPhoto[];
 }): Promise<NotebookPdf> {
   const images: { caption: string | null; taken_at: string; image: ReportImage }[] = [];
@@ -47,6 +49,7 @@ export async function makeReportPdf(input: {
       project: input.project,
       generatedOn: longDate(new Date()),
       hours: input.hours,
+      scope: input.scope,
       done: input.tasks.filter((t) => t.status === "feito"),
       open: input.tasks.filter((t) => t.status !== "feito").length,
       photos: images,

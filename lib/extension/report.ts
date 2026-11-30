@@ -25,7 +25,13 @@ export interface ReportInput {
   project: { name: string; advisor: string | null; due_date: string | null; required_hours: number };
   /** "28 de novembro de 2026". */
   generatedOn: string;
-  hours: readonly { worked_on: string; minutes: number; activity: string }[];
+  /** In a team's report, each with who did it (`name`). */
+  hours: readonly { worked_on: string; minutes: number; activity: string; name?: string }[];
+  /**
+   * In a team: whose hours these are. Hers, to hand in her part ("Só as minhas horas"); or the whole
+   * team's, each person with her total. Without it, a one-person project's report as always.
+   */
+  scope?: { kind: "minhas"; name: string } | { kind: "equipe"; people: readonly { name: string; minutes: number }[] };
   done: readonly { title: string; label: string | null; done_at: string | null }[];
   /** Cards still in "A fazer" or "Fazendo". */
   open: number;
@@ -73,17 +79,46 @@ export async function extensionReportPdf(input: ReportInput, files: PdfFontFiles
   pdfHeader(w, project.name, meta);
 
   // Hours.
+  const { scope } = input;
   const total = input.hours.reduce((sum, h) => sum + h.minutes, 0);
-  const percent = Math.min(100, Math.round((total / (project.required_hours * 60)) * 100));
-  section(w, "Horas de extensão");
-  w.text(
-    [
-      { text: `${formatMinutes(total)} `, font: "bold", size: 11 },
-      { text: `de ${project.required_hours}h exigidas (${percent}%)`, font: "sans", size: 11, color: C.muted },
-    ],
-    { lineHeight: 18 },
-  );
-  w.gap(4);
+  const percentOf = (minutes: number) => Math.min(100, Math.round((minutes / (project.required_hours * 60)) * 100));
+  if (scope?.kind === "equipe") {
+    // Each person owes her own hours: everyone's total, then the registrations with their names.
+    section(w, "Horas da equipe");
+    w.text(
+      [
+        { text: `${formatMinutes(total)} `, font: "bold", size: 11 },
+        {
+          text: `registradas por ${scope.people.length} ${scope.people.length === 1 ? "pessoa" : "pessoas"} · ${project.required_hours}h exigidas de cada uma`,
+          font: "sans",
+          size: 11,
+          color: C.muted,
+        },
+      ],
+      { lineHeight: 18 },
+    );
+    w.gap(4);
+    for (const person of scope.people) {
+      w.lines(hoursRow(w, "", person.name, `${formatMinutes(person.minutes)} (${percentOf(person.minutes)}%)`));
+      w.gap(2);
+    }
+    w.gap(6);
+  } else {
+    section(w, scope?.kind === "minhas" ? `Horas de extensão · ${scope.name}` : "Horas de extensão");
+    w.text(
+      [
+        { text: `${formatMinutes(total)} `, font: "bold", size: 11 },
+        {
+          text: `de ${project.required_hours}h exigidas (${percentOf(total)}%)`,
+          font: "sans",
+          size: 11,
+          color: C.muted,
+        },
+      ],
+      { lineHeight: 18 },
+    );
+    w.gap(4);
+  }
   if (input.hours.length === 0) {
     w.text([{ text: "Nenhuma hora registrada.", font: "sans", size: 9.5, color: C.muted }], { lineHeight: 15 });
   } else {
@@ -91,7 +126,8 @@ export async function extensionReportPdf(input: ReportInput, files: PdfFontFiles
     w.rule();
     const sorted = [...input.hours].sort((a, b) => a.worked_on.localeCompare(b.worked_on));
     for (const h of sorted) {
-      w.lines(hoursRow(w, formatDate(h.worked_on as IsoDate), h.activity, formatMinutes(h.minutes)));
+      const what = scope?.kind === "equipe" && h.name ? `${h.name} · ${h.activity}` : h.activity;
+      w.lines(hoursRow(w, formatDate(h.worked_on as IsoDate), what, formatMinutes(h.minutes)));
       w.gap(3);
     }
     w.rule();

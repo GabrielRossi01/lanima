@@ -73,6 +73,7 @@ import {
 } from "./queries";
 import { ScheduleTab } from "./schedule-tab";
 import { TaskSheet } from "./task-sheet";
+import { ReportSheet, type ReportScope } from "./report-sheet";
 import { shareProjectInvite, TeamTab } from "./team-tab";
 import { useExtensionLive } from "./use-extension-live";
 
@@ -118,6 +119,7 @@ export function ExtensionView() {
   const [registering, setRegistering] = useState(false);
   const [eventEditing, setEventEditing] = useState<{ event: EventRow | null } | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const queue = useOutbox((s) => s.items);
   const archive = useArchiveProject();
   const remove = useDeleteProject();
@@ -224,19 +226,53 @@ export function ExtensionView() {
     }
   }
 
-  async function exportReport(how: "baixar" | "compartilhar") {
+  /** Each person's hours (from the registrations, so those queued here count as hers). */
+  function minutesByPerson(): Map<string, number> {
+    const totals = new Map<string, number>();
+    for (const h of entries) {
+      const who = h.user_id ?? userId ?? "";
+      totals.set(who, (totals.get(who) ?? 0) + h.minutes);
+    }
+    return totals;
+  }
+
+  /** The PDF; in a team, with her hours only or the whole team's (no scope: a one-person project). */
+  async function exportReport(how: "baixar" | "compartilhar", scope: ReportScope | null = null) {
     if (!userId || exporting) return;
     setMenuOpen(false);
     setExporting(true);
     try {
       const { makeReportPdf, downloadReport, shareReport } = await import("./export-report");
+      const everyone = people ?? [];
+      const nameOf = (id: string | null) =>
+        everyone.find((p) => p.user_id === (id ?? userId))?.name ||
+        (id === null || id === userId ? "Você" : "Sem nome");
+      const totals = minutesByPerson();
       const pdf = await makeReportPdf({
         userId,
         project: project!,
         tasks: projectTasks,
-        hours: entries,
+        hours:
+          scope === "minhas"
+            ? myEntries
+            : scope === "equipe"
+              ? entries.map((h) => ({ ...h, name: nameOf(h.user_id) }))
+              : entries,
+        scope:
+          scope === "minhas"
+            ? { kind: "minhas", name: nameOf(userId) }
+            : scope === "equipe"
+              ? {
+                  kind: "equipe",
+                  // Members, then who left hours behind.
+                  people: everyone
+                    .filter((p) => p.is_member || (totals.get(p.user_id) ?? 0) > 0)
+                    .map((p) => ({ name: p.name || "Sem nome", minutes: totals.get(p.user_id) ?? 0 })),
+                }
+              : undefined,
         photos: gallery,
       });
+      setReporting(false);
       if (how === "baixar") {
         downloadReport(pdf);
         toast({ title: "Relatório baixado", description: pdf.fileName, tone: "success" });
@@ -374,7 +410,7 @@ export function ExtensionView() {
           />
         </TabPanel>
         <TabPanel value="documentos">
-          <DocumentsTab projectId={project.id} />
+          <DocumentsTab projectId={project.id} people={people ?? []} />
         </TabPanel>
         <TabPanel value="equipe">
           <TeamTab
@@ -468,18 +504,33 @@ export function ExtensionView() {
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Ações do projeto" size="s">
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {/* The report is made on the device: it works offline too. */}
-          <MenuItem
-            icon={FileDown}
-            label="Baixar relatório em PDF"
-            disabled={exporting}
-            onClick={() => void exportReport("baixar")}
-          />
-          <MenuItem
-            icon={Share2}
-            label="Compartilhar relatório"
-            disabled={exporting}
-            onClick={() => void exportReport("compartilhar")}
-          />
+          {alone ? (
+            <>
+              <MenuItem
+                icon={FileDown}
+                label="Baixar relatório em PDF"
+                disabled={exporting}
+                onClick={() => void exportReport("baixar")}
+              />
+              <MenuItem
+                icon={Share2}
+                label="Compartilhar relatório"
+                disabled={exporting}
+                onClick={() => void exportReport("compartilhar")}
+              />
+            </>
+          ) : (
+            // In a team: whose hours go in, first.
+            <MenuItem
+              icon={FileDown}
+              label="Relatório em PDF"
+              disabled={exporting}
+              onClick={() => {
+                setMenuOpen(false);
+                setReporting(true);
+              }}
+            />
+          )}
           {leads ? (
             <>
               <MenuItem
@@ -565,6 +616,15 @@ export function ExtensionView() {
               toast({ title: "Não foi possível excluir", description: friendlyError(error), tone: "danger" }),
           })
         }
+      />
+
+      <ReportSheet
+        open={reporting}
+        onClose={() => setReporting(false)}
+        mine={myEntries.reduce((sum, h) => sum + h.minutes, 0)}
+        team={entries.reduce((sum, h) => sum + h.minutes, 0)}
+        busy={exporting}
+        onExport={(scope, how) => void exportReport(how, scope)}
       />
 
       <ConfirmDialog

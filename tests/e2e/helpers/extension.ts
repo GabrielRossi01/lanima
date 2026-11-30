@@ -194,6 +194,33 @@ export async function seedPhoto(account: TestAccount, projectId: string, caption
   return id;
 }
 
+/** A small PDF in someone's Arquivos, tied (or not) to a project. */
+export async function seedFile(account: TestAccount, name: string, projectId: string | null) {
+  const id = crypto.randomUUID();
+  const storage_path = `${account.id}/${id}`;
+  const bytes = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+  const stored = await adminClient()
+    .storage.from("files")
+    .upload(storage_path, bytes, { contentType: "application/pdf" });
+  if (stored.error) throw stored.error;
+  const { error } = await adminClient()
+    .from("files")
+    .insert({
+      id,
+      user_id: account.id,
+      name,
+      kind: "pdf",
+      mime_type: "application/pdf",
+      size_bytes: bytes.length,
+      storage_path,
+      sha256: id.replace(/-/g, "").padEnd(64, "0"),
+      extension_project_id: projectId,
+      uploaded_at: new Date().toISOString(),
+    });
+  if (error) throw error;
+  return id;
+}
+
 /** Moves a card "on another device". */
 export async function moveTask(taskId: string, status: "a_fazer" | "fazendo" | "feito") {
   const { error } = await adminClient().from("extension_tasks").update({ status, position: 99 }).eq("id", taskId);

@@ -83,6 +83,40 @@ describe("relatório do projeto de extensão", () => {
     expect(doc.getTitle()).toBe("Relatório · Hipertensão na comunidade");
   });
 
+  it("numa equipe, “Só as minhas horas” diz de quem são", async () => {
+    const bytes = await extensionReportPdf({ ...input, scope: { kind: "minhas", name: "Maria" } }, fonts);
+    const all = (await texts(bytes)).join(" ");
+    expect(all).toContain("Horas de extensão · Maria");
+    expect(all).toContain("6h30 de 60h exigidas (11%)");
+  });
+
+  it("“Equipe toda”: o total de cada pessoa e cada registro com o nome", async () => {
+    const bytes = await extensionReportPdf(
+      {
+        ...input,
+        hours: [
+          { worked_on: "2026-11-28", minutes: 210, activity: "Aferição de pressão", name: "Maria" },
+          { worked_on: "2026-11-21", minutes: 180, activity: "Visita à UBS", name: "Bia" },
+        ],
+        scope: {
+          kind: "equipe",
+          people: [
+            { name: "Maria", minutes: 210 },
+            { name: "Bia", minutes: 180 },
+          ],
+        },
+      },
+      fonts,
+    );
+    const all = (await texts(bytes)).join(" ");
+    expect(all).toContain("Horas da equipe");
+    expect(all).toContain("6h30 registradas por 2 pessoas · 60h exigidas de cada uma");
+    expect(all).toContain("Maria 3h30 (6%)");
+    expect(all).toContain("Bia 3h (5%)");
+    expect(all).toContain("Bia · Visita à UBS 3h");
+    expect(all).toContain("Total 6h30");
+  });
+
   it("sem as fontes do app (offline antes da primeira vez), sai com as fontes padrão", async () => {
     const bytes = await extensionReportPdf(
       { ...input, hours: [], done: [], open: 0, photos: [], missingPhotos: 0 },

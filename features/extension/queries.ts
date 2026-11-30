@@ -554,6 +554,41 @@ export function useRenewProjectCode() {
 // Documents: files of Arquivos tied to the project
 // ---------------------------------------------------------------------------------------------
 
+export const teamDocumentsKey = (userId: string | undefined, projectId: string) =>
+  ["extension-documents", userId, projectId] as const;
+
+export interface TeamDocument {
+  id: string;
+  name: string;
+  kind: string;
+  size_bytes: number;
+  storage_path: string;
+  user_id: string;
+  created_at: string;
+}
+
+/**
+ * The files the rest of the team tied to the project: read only (they are in their owners'
+ * Arquivos and space). Hers come from Arquivos itself (useFiles).
+ */
+export function useTeamDocuments(projectId: string) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: teamDocumentsKey(userId, projectId),
+    enabled: Boolean(userId),
+    queryFn: async (): Promise<TeamDocument[]> =>
+      check(
+        await getSupabase()
+          .from("files")
+          .select("id, name, kind, size_bytes, storage_path, user_id, created_at")
+          .eq("extension_project_id", projectId)
+          .neq("user_id", userId!)
+          .not("uploaded_at", "is", null)
+          .order("created_at", { ascending: false }),
+      ),
+  });
+}
+
 /** Ties files to the project (or unties them, with null). They stay in Arquivos either way. */
 export function useLinkFiles() {
   const userId = useUserId();

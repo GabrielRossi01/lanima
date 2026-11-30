@@ -1,9 +1,12 @@
-import { test as base, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { test as base, type Download, type Page } from "@playwright/test";
+import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import { adminClient, createAccount, signIn } from "./helpers/accounts";
 import {
   assigneesOf,
   moveTask,
   seedAssignees,
+  seedFile,
   seedHours,
   seedPhoto,
   seedProject,
@@ -223,6 +226,108 @@ test.describe("Quadro da equipe", () => {
     expect(await serverHours(project.id)).toEqual([]);
     // Out of the queue: not stuck, not sent again.
     await expect(page.getByText(/registros? na fila/)).toHaveCount(0);
+  });
+});
+
+async function pdfText(download: Download): Promise<string> {
+  const data = new Uint8Array(await readFile((await download.path())!));
+  const doc = await pdfjs.getDocument({ data, verbosity: 0 }).promise;
+  const pages: string[] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const content = await (await doc.getPage(i)).getTextContent();
+    pages.push(content.items.map((item) => ("str" in item ? item.str : "")).join(" "));
+  }
+  return pages.join(" ").replace(/\s+/g, " ");
+}
+
+test.describe("Documentos, relatório e busca da equipe", () => {
+  test("os documentos da equipe abrem para todos e não entram nos seus Arquivos", async ({ page, account }) => {
+    const ana = await classmate("Ana");
+    const project = await seedProject(ana, { name: "Saúde na praça" });
+    await seedTeam(project.id, [account]);
+    await seedFile(ana, "Roteiro da feira.pdf", project.id);
+    await seedFile(ana, "Prova de Anatomia.pdf", null);
+
+    await page.goto("/extensao?aba=documentos");
+    const docs = page.getByRole("list", { name: "Documentos da equipe" });
+    await expect(docs.getByRole("listitem")).toHaveCount(1);
+    await expect(docs).toContainText("Roteiro da feira.pdf");
+    await expect(docs).toContainText("enviado por Ana");
+    await expect(page.getByText("Prova de Anatomia.pdf")).toHaveCount(0);
+    // The test browser takes a PDF in a new tab as a download (the tab stays blank): the link it
+    // opens is kept, and fetched to see the server hands the file to someone of the team.
+    await page.evaluate(() => {
+      window.open = (url) => {
+        (window as unknown as { opened: string }).opened = String(url);
+        return null;
+      };
+    });
+    await docs.getByRole("button", { name: "Abrir" }).click();
+    const opened = await expect
+      .poll(() => page.evaluate(() => (window as unknown as { opened?: string }).opened ?? ""))
+      .toMatch(/\/storage\/v1\/object\/sign\/files\//)
+      .then(() => page.evaluate(() => (window as unknown as { opened: string }).opened));
+    const file = await page.request.get(opened);
+    expect(file.status()).toBe(200);
+    expect((await file.body()).subarray(0, 5).toString()).toBe("%PDF-");
+
+    // Arquivos is hers only.
+    await page.goto("/arquivos");
+    await expect(page.getByRole("heading", { level: 1, name: "Arquivos" })).toBeVisible();
+    await expect(page.getByText("Roteiro da feira.pdf")).toHaveCount(0);
+  });
+
+  test("relatório: só as minhas horas, ou a equipe toda com o nome de cada um", async ({ page, account }) => {
+    const ana = await classmate("Ana");
+    const project = await seedProject(ana, { name: "Saúde na praça" });
+    await seedTeam(project.id, [account]);
+    await seedHours(ana, project.id, [
+      { worked_on: "2026-11-20", minutes: 120, activity: "Reunião com a orientadora" },
+    ]);
+    await seedHours(account, project.id, [{ worked_on: "2026-11-21", minutes: 90, activity: "Folder" }]);
+
+    await page.goto("/extensao");
+    await expect(page.getByRole("heading", { level: 1, name: "Saúde na praça" })).toBeVisible();
+    const openSheet = async () => {
+      await page.getByRole("button", { name: "Mais ações do projeto" }).click();
+      await page
+        .getByRole("dialog", { name: "Ações do projeto" })
+        .getByRole("button", { name: "Relatório em PDF" })
+        .click();
+      return page.getByRole("dialog", { name: "Relatório em PDF" });
+    };
+
+    let sheet = await openSheet();
+    await expect(sheet.getByRole("radio", { name: /Só as minhas horas · 1h30/ })).toBeChecked();
+    let download = page.waitForEvent("download");
+    await sheet.getByRole("button", { name: "Baixar PDF" }).click();
+    let text = await pdfText(await download);
+    expect(text).toContain("Horas de extensão · Maria");
+    expect(text).toContain("1h30 de 60h exigidas (3%)");
+    expect(text).not.toContain("Reunião com a orientadora");
+
+    sheet = await openSheet();
+    await sheet.getByRole("radio", { name: /Equipe toda · 3h30/ }).check();
+    download = page.waitForEvent("download");
+    await sheet.getByRole("button", { name: "Baixar PDF" }).click();
+    text = await pdfText(await download);
+    expect(text).toContain("Horas da equipe");
+    expect(text).toContain("3h30 registradas por 2 pessoas");
+    expect(text).toContain("Ana · Reunião com a orientadora 2h");
+    expect(text).toContain("Maria · Folder 1h30");
+  });
+
+  test("a busca encontra as tarefas da equipe", async ({ page, account }) => {
+    const ana = await classmate("Ana");
+    const project = await seedProject(ana, { name: "Saúde na praça" });
+    await seedTeam(project.id, [account]);
+    await seedTasks(ana, project.id, [{ title: "Termo de consentimento", status: "a_fazer", position: 1 }]);
+    await page.goto("/inicio");
+    await page.getByRole("searchbox").fill("termo consentimento");
+    const task = page.getByRole("link", { name: /Termo de consentimento/ });
+    await expect(task).toContainText("Saúde na praça · A fazer");
+    await task.click();
+    await expect(page.getByRole("heading", { level: 1, name: "Saúde na praça" })).toBeVisible();
   });
 });
 
