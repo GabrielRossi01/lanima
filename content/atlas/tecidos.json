@@ -1,0 +1,70 @@
+{
+  "camada": "tecidos",
+  "estruturas": [
+    {
+      "id": "tecido-epitelial",
+      "nome": "Tecido epitelial",
+      "fatos": [
+        "Reveste superfícies e forma glândulas",
+        "Células bem unidas, com pouca matriz",
+        "Não tem vasos sanguíneos"
+      ],
+      "disciplinas": ["histologia"],
+      "pin2d": [18, 30]
+    },
+    {
+      "id": "tecido-conjuntivo",
+      "nome": "Tecido conjuntivo",
+      "fatos": [
+        "Une, sustenta e preenche",
+        "Muita matriz extracelular, com fibras de colágeno",
+        "Os fibroblastos são suas células principais"
+      ],
+      "disciplinas": ["histologia"],
+      "pin2d": [50, 30]
+    },
+    {
+      "id": "tecido-cartilaginoso",
+      "nome": "Tecido cartilaginoso",
+      "fatos": ["Matriz firme e flexível", "Os condrócitos ficam em lacunas", "Não tem vasos: nutre-se por difusão"],
+      "disciplinas": ["histologia"],
+      "pin2d": [82, 30]
+    },
+    {
+      "id": "tecido-osseo",
+      "nome": "Tecido ósseo",
+      "fatos": [
+        "Matriz mineralizada com hidroxiapatita",
+        "Compacto: organizado em ósteons",
+        "Esponjoso: abriga a medula óssea"
+      ],
+      "disciplinas": ["histologia", "anatomia"],
+      "destaque": true,
+      "pin2d": [18, 72]
+    },
+    {
+      "id": "tecido-muscular",
+      "nome": "Tecido muscular",
+      "fatos": [
+        "Estriado esquelético, cardíaco ou liso",
+        "Células alongadas chamadas fibras",
+        "Responsável pela contração"
+      ],
+      "disciplinas": ["histologia", "fisiologia"],
+      "destaque": true,
+      "pin2d": [50, 72]
+    },
+    {
+      "id": "tecido-nervoso",
+      "nome": "Tecido nervoso",
+      "fatos": [
+        "Formado por neurônios e glia",
+        "Conduz e processa informação",
+        "Forma o encéfalo, a medula e os nervos"
+      ],
+      "disciplinas": ["histologia", "neurociencias"],
+      "destaque": true,
+      "pin2d": [82, 72]
+    }
+  ]
+}

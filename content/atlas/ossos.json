@@ -1,0 +1,165 @@
+{
+  "camada": "ossos",
+  "estruturas": [
+    {
+      "id": "cranio",
+      "nome": "Crânio",
+      "fatos": ["Protege o encéfalo", "Formado por 22 ossos, contando os da face", "Faz parte do esqueleto axial"],
+      "disciplinas": ["anatomia"],
+      "destaque": true,
+      "pin2d": [50, 6]
+    },
+    {
+      "id": "mandibula",
+      "nome": "Mandíbula",
+      "fatos": [
+        "Único osso móvel do crânio",
+        "Articula com o temporal na articulação temporomandibular",
+        "Abriga os dentes inferiores"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [50, 13]
+    },
+    {
+      "id": "clavicula",
+      "nome": "Clavícula",
+      "fatos": [
+        "Liga o membro superior ao tronco",
+        "Articula com o esterno e com o acrômio da escápula",
+        "Um dos ossos que mais fraturam"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [38, 20]
+    },
+    {
+      "id": "escapula",
+      "nome": "Escápula",
+      "fatos": [
+        "Osso plano e triangular nas costas",
+        "Sua cavidade glenoidal articula com o úmero",
+        "Dá inserção aos músculos do manguito rotador"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [66, 24]
+    },
+    {
+      "id": "esterno",
+      "nome": "Esterno",
+      "fatos": [
+        "Osso plano no centro do tórax",
+        "Formado por manúbrio, corpo e processo xifoide",
+        "Local de punção de medula óssea em adultos"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [50, 27]
+    },
+    {
+      "id": "costelas",
+      "nome": "Costelas",
+      "fatos": ["São 12 pares", "7 pares verdadeiros, 3 falsos e 2 flutuantes", "Protegem o coração e os pulmões"],
+      "disciplinas": ["anatomia", "fisiologia"],
+      "pin2d": [60, 31]
+    },
+    {
+      "id": "coluna-vertebral",
+      "nome": "Coluna vertebral",
+      "fatos": [
+        "Formada por 33 vértebras, em média",
+        "Regiões cervical, torácica, lombar, sacral e coccígea",
+        "Protege a medula espinal"
+      ],
+      "disciplinas": ["anatomia", "neurociencias"],
+      "pin2d": [50, 41]
+    },
+    {
+      "id": "umero",
+      "nome": "Úmero",
+      "fatos": [
+        "Osso longo do braço",
+        "Articula com a escápula e com o rádio e a ulna",
+        "Faz parte do esqueleto apendicular"
+      ],
+      "disciplinas": ["anatomia"],
+      "destaque": true,
+      "pin2d": [27, 32]
+    },
+    {
+      "id": "radio",
+      "nome": "Rádio",
+      "fatos": [
+        "Osso lateral do antebraço",
+        "Gira sobre a ulna na pronação e na supinação",
+        "Sua extremidade distal é local comum de fratura"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [20, 46]
+    },
+    {
+      "id": "ulna",
+      "nome": "Ulna",
+      "fatos": [
+        "Osso medial do antebraço",
+        "O olécrano forma a ponta do cotovelo",
+        "Articula com o úmero pela incisura troclear"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [29, 47]
+    },
+    {
+      "id": "osso-do-quadril",
+      "nome": "Osso do quadril",
+      "fatos": [
+        "Formado pela fusão de ílio, ísquio e púbis",
+        "O acetábulo articula com a cabeça do fêmur",
+        "Os dois ossos do quadril e o sacro formam a pelve"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [40, 50]
+    },
+    {
+      "id": "femur",
+      "nome": "Fêmur",
+      "fatos": [
+        "Maior e mais longo osso do corpo",
+        "Articula com o quadril e com a tíbia",
+        "Faz parte do esqueleto apendicular"
+      ],
+      "disciplinas": ["anatomia"],
+      "destaque": true,
+      "pin2d": [42, 62]
+    },
+    {
+      "id": "patela",
+      "nome": "Patela",
+      "fatos": [
+        "Maior osso sesamoide do corpo",
+        "Fica dentro do tendão do quadríceps",
+        "Aumenta a alavanca na extensão do joelho"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [42, 72]
+    },
+    {
+      "id": "tibia",
+      "nome": "Tíbia",
+      "fatos": [
+        "Osso medial e mais robusto da perna",
+        "Sustenta a maior parte do peso do corpo",
+        "O maléolo medial forma a saliência interna do tornozelo"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [43, 83]
+    },
+    {
+      "id": "fibula",
+      "nome": "Fíbula",
+      "fatos": [
+        "Osso lateral e fino da perna",
+        "Quase não sustenta peso",
+        "O maléolo lateral forma a saliência externa do tornozelo"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [35, 83]
+    }
+  ]
+}

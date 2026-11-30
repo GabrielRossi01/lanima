@@ -1,0 +1,62 @@
+{
+  "camada": "celulas",
+  "estruturas": [
+    {
+      "id": "corpo-celular",
+      "nome": "Corpo celular",
+      "fatos": ["Contém o núcleo e as organelas", "Também chamado de soma", "Integra os sinais recebidos"],
+      "disciplinas": ["biologia-celular", "histologia", "neurociencias"],
+      "destaque": true,
+      "pin2d": [30, 46]
+    },
+    {
+      "id": "nucleo",
+      "nome": "Núcleo",
+      "fatos": [
+        "Guarda o DNA da célula",
+        "Envolvido pelo envoltório nuclear",
+        "No neurônio costuma ter um nucléolo evidente"
+      ],
+      "disciplinas": ["biologia-celular"],
+      "pin2d": [30, 56]
+    },
+    {
+      "id": "dendritos",
+      "nome": "Dendritos",
+      "fatos": ["Prolongamentos ramificados", "Recebem sinais de outros neurônios", "Aumentam a área de contato"],
+      "disciplinas": ["biologia-celular", "neurociencias"],
+      "destaque": true,
+      "pin2d": [10, 30]
+    },
+    {
+      "id": "axonio",
+      "nome": "Axônio",
+      "fatos": ["Conduz o impulso nervoso", "Pode ser envolvido por mielina", "Termina em sinapses"],
+      "disciplinas": ["biologia-celular", "neurociencias", "fisiologia"],
+      "destaque": true,
+      "pin2d": [41, 46]
+    },
+    {
+      "id": "bainha-de-mielina",
+      "nome": "Bainha de mielina",
+      "fatos": [
+        "Camadas de membrana que isolam o axônio",
+        "Feita por oligodendrócitos no SNC e por células de Schwann no SNP",
+        "Os nós de Ranvier permitem a condução saltatória"
+      ],
+      "disciplinas": ["histologia", "neurociencias", "fisiologia"],
+      "pin2d": [68, 56]
+    },
+    {
+      "id": "terminais-axonicos",
+      "nome": "Terminais axônicos",
+      "fatos": [
+        "Ficam no fim do axônio",
+        "Guardam vesículas com neurotransmissores",
+        "Formam sinapses com outras células"
+      ],
+      "disciplinas": ["neurociencias", "fisiologia"],
+      "pin2d": [92, 44]
+    }
+  ]
+}

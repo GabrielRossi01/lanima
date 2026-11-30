@@ -1,0 +1,135 @@
+{
+  "camada": "musculos",
+  "estruturas": [
+    {
+      "id": "esternocleidomastoideo",
+      "nome": "Esternocleidomastoideo",
+      "fatos": [
+        "Vai do esterno e da clavícula ao processo mastoide",
+        "Gira a cabeça para o lado oposto",
+        "Inervado pelo nervo acessório (XI)"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [44, 16]
+    },
+    {
+      "id": "trapezio",
+      "nome": "Trapézio",
+      "fatos": [
+        "Grande músculo superficial do dorso e do pescoço",
+        "Eleva, retrai e roda a escápula",
+        "Inervado pelo nervo acessório (XI)"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [62, 19]
+    },
+    {
+      "id": "deltoide",
+      "nome": "Deltoide",
+      "fatos": ["Cobre a articulação do ombro", "Abduz o braço", "Inervado pelo nervo axilar"],
+      "disciplinas": ["anatomia", "fisiologia"],
+      "destaque": true,
+      "pin2d": [29, 24]
+    },
+    {
+      "id": "peitoral-maior",
+      "nome": "Peitoral maior",
+      "fatos": [
+        "Forma a parede anterior do tórax",
+        "Aduz e roda medialmente o braço",
+        "Inervado pelos nervos peitorais medial e lateral"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [42, 27]
+    },
+    {
+      "id": "biceps-braquial",
+      "nome": "Bíceps braquial",
+      "fatos": [
+        "Tem duas cabeças: longa e curta",
+        "Flexiona o cotovelo e supina o antebraço",
+        "Inervado pelo nervo musculocutâneo"
+      ],
+      "disciplinas": ["anatomia", "fisiologia"],
+      "pin2d": [25, 34]
+    },
+    {
+      "id": "triceps-braquial",
+      "nome": "Tríceps braquial",
+      "fatos": ["Tem três cabeças, na face posterior do braço", "Estende o cotovelo", "Inervado pelo nervo radial"],
+      "disciplinas": ["anatomia", "fisiologia"],
+      "pin2d": [75, 34]
+    },
+    {
+      "id": "reto-do-abdome",
+      "nome": "Reto do abdome",
+      "fatos": ["Músculo da parede anterior do abdome", "Flexiona o tronco", "Dividido por intersecções tendíneas"],
+      "disciplinas": ["anatomia"],
+      "destaque": true,
+      "pin2d": [50, 40]
+    },
+    {
+      "id": "obliquo-externo",
+      "nome": "Oblíquo externo do abdome",
+      "fatos": [
+        "O mais superficial dos músculos laterais do abdome",
+        "Flexiona e roda o tronco",
+        "Sua aponeurose forma o ligamento inguinal"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [61, 42]
+    },
+    {
+      "id": "gluteo-maximo",
+      "nome": "Glúteo máximo",
+      "fatos": [
+        "O maior músculo do corpo",
+        "Estende e roda lateralmente a coxa",
+        "Inervado pelo nervo glúteo inferior"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [62, 51]
+    },
+    {
+      "id": "quadriceps-femoral",
+      "nome": "Quadríceps femoral",
+      "fatos": ["Grupo de 4 músculos na frente da coxa", "Estende a perna no joelho", "Reto femoral e os três vastos"],
+      "disciplinas": ["anatomia", "fisiologia"],
+      "destaque": true,
+      "pin2d": [42, 62]
+    },
+    {
+      "id": "sartorio",
+      "nome": "Sartório",
+      "fatos": [
+        "O músculo mais longo do corpo",
+        "Cruza a coxa da espinha ilíaca até a tíbia",
+        "Flexiona, abduz e roda lateralmente a coxa"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [48, 60]
+    },
+    {
+      "id": "gastrocnemio",
+      "nome": "Gastrocnêmio",
+      "fatos": [
+        "Forma a panturrilha, junto com o sóleo",
+        "Faz a flexão plantar do pé",
+        "Termina no tendão do calcâneo"
+      ],
+      "disciplinas": ["anatomia", "fisiologia"],
+      "pin2d": [60, 80]
+    },
+    {
+      "id": "tibial-anterior",
+      "nome": "Tibial anterior",
+      "fatos": [
+        "Na frente da perna, ao lado da tíbia",
+        "Faz a dorsiflexão e a inversão do pé",
+        "Inervado pelo nervo fibular profundo"
+      ],
+      "disciplinas": ["anatomia"],
+      "pin2d": [40, 83]
+    }
+  ]
+}
