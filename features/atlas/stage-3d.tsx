@@ -2,12 +2,39 @@
 
 import { OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  Component,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { structureById, type Layer } from "@/lib/atlas/model";
 import { cn } from "@/lib/cn";
+import { BodyModel } from "./body-model";
 import { anchorOf, BONE_PARTS, COLORS, expand, MUSCLE_PARTS, tissueCell, viewFor, type Part } from "./scene-parts";
+
+type ModelPoints = Record<string, [number, number, number]>;
+
+/** A model that can't be downloaded (offline the first time): the stand-ins instead. */
+class ModelBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.warn("[lanima] modelo do Atlas indisponível, usando as formas simples:", error);
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 /** What the buttons beside the model do (they live outside the canvas). */
 export interface StageControls {
@@ -50,8 +77,14 @@ interface Anchor {
 export default function Stage3D({ layer, selected, xray, onSelect, labelled, controlsRef }: Stage3DProps) {
   const ids = useMemo(() => [...new Set([...labelled, ...(selected ? [selected] : [])])], [labelled, selected]);
   const [screen, setScreen] = useState<Record<string, { x: number; y: number }>>({});
+  // The label points of the real model, once it is in (the stand-ins' until then).
+  const [modelPoints, setModelPoints] = useState<{ layer: Layer; points: ModelPoints } | null>(null);
+  const points = modelPoints?.layer === layer ? modelPoints.points : null;
+  const onAnchors = useCallback((points: ModelPoints) => setModelPoints({ layer, points }), [layer]);
+  const body = layer === "ossos" || layer === "musculos";
   return (
-    <div className="absolute inset-0">
+    // Which model is on screen: the converted Z-Anatomy one, or the stand-ins (tests read it).
+    <div className="absolute inset-0" data-modelo={body ? (points ? "z-anatomy" : "simples") : "lanima"}>
       <Canvas
         frameloop="demand"
         dpr={[1, 2]}
@@ -64,13 +97,35 @@ export default function Stage3D({ layer, selected, xray, onSelect, labelled, con
         <OrbitControls makeDefault enableDamping={false} minDistance={0.6} maxDistance={9} />
         <CameraRig layer={layer} controlsRef={controlsRef} />
         {layer === "ossos" || layer === "musculos" ? (
-          <Body layer={layer} selected={selected} xray={xray} onSelect={onSelect} />
+          // The stand-ins while the model downloads, and if it can't be had (offline before the first
+          // download): the Atlas still works.
+          <ModelBoundary
+            key={layer}
+            fallback={<Body layer={layer} selected={selected} xray={xray} onSelect={onSelect} />}
+          >
+            <Suspense fallback={<Body layer={layer} selected={selected} xray={xray} onSelect={onSelect} />}>
+              <BodyModel
+                layer={layer}
+                onAnchors={onAnchors}
+                material={(id) => (
+                  <Material
+                    color={layer === "ossos" ? COLORS.bone : COLORS.muscle}
+                    selected={id === selected}
+                    dim={xray && id !== selected}
+                  />
+                )}
+                context={<Material color={COLORS.bone} selected={false} dim={xray} />}
+                faint={<meshStandardMaterial color={COLORS.boneFaint} transparent opacity={0.22} depthWrite={false} />}
+                onTap={(id) => ({ onClick: tap(onSelect, id), ...hover })}
+              />
+            </Suspense>
+          </ModelBoundary>
         ) : layer === "celulas" ? (
           <Neuron selected={selected} xray={xray} onSelect={onSelect} />
         ) : (
           <Tissues selected={selected} xray={xray} onSelect={onSelect} />
         )}
-        <Projector layer={layer} ids={ids} onScreen={setScreen} />
+        <Projector layer={layer} ids={ids} points={points} onScreen={setScreen} />
       </Canvas>
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {ids.map((id) => {
@@ -117,19 +172,22 @@ function usePortrait(): boolean {
 function Projector({
   layer,
   ids,
+  points,
   onScreen,
 }: {
   layer: Layer;
   ids: readonly string[];
+  /** The real model's label points, when it is in. */
+  points: ModelPoints | null;
   onScreen: (points: Record<string, { x: number; y: number }>) => void;
 }) {
   const invalidate = useThree((s) => s.invalidate);
   const last = useRef("");
   const point = useMemo(() => new THREE.Vector3(), []);
-  // A new label to place: draw once more.
-  useEffect(() => invalidate(), [ids, layer, invalidate]);
+  // A new label to place, or the model arrived: draw once more.
+  useEffect(() => invalidate(), [ids, layer, points, invalidate]);
   useFrame(({ camera, size }) => {
-    const anchors = anchorsFor(layer, size.height > size.width);
+    const anchors = anchorsFor(layer, size.height > size.width, points);
     const out: Record<string, { x: number; y: number }> = {};
     for (const id of ids) {
       const anchor = anchors[id];
@@ -527,8 +585,11 @@ const NEURON_ANCHORS: Record<string, Anchor> = {
 };
 
 /** Where each structure's label goes, in the scene's coordinates (turned as the model is). */
-function anchorsFor(layer: Layer, portrait: boolean): Record<string, Anchor> {
-  if (layer === "ossos" || layer === "musculos") return BODY_ANCHORS[layer];
+function anchorsFor(layer: Layer, portrait: boolean, points: ModelPoints | null): Record<string, Anchor> {
+  if (layer === "ossos" || layer === "musculos") {
+    if (!points) return BODY_ANCHORS[layer];
+    return Object.fromEntries(Object.entries(points).map(([id, [x, y, z]]) => [id, { at: v(x, y, z), align: "side" }]));
+  }
   if (layer === "celulas") {
     const turn = neuronTurn(portrait);
     return Object.fromEntries(

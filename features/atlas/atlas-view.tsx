@@ -259,6 +259,15 @@ export default function AtlasView() {
           ) : (
             <LayerList layer={layer} onPick={(id) => show(layer, id)} />
           )}
+          {/* The attribution the models' license asks for, beside the models. */}
+          {(layer === "ossos" || layer === "musculos") && (
+            <p className="type-caption m-0 px-1 text-fg-2">
+              Modelos: Z-Anatomy e BodyParts3D, CC BY-SA.{" "}
+              <Link href="/sobre" className="font-semibold">
+                Créditos
+              </Link>
+            </p>
+          )}
         </aside>
       </div>
     </>

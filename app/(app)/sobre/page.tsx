@@ -13,6 +13,22 @@ const credits = [
   { name: "Lucide", detail: "Ícones, licença ISC" },
 ];
 
+/** The attribution the models' licenses ask for (section 7.6), with the license itself. */
+const ATLAS_CREDITS = [
+  {
+    name: "Z-Anatomy, The libre 3D atlas of anatomy",
+    detail: "ossos e músculos, convertidos e simplificados para o app",
+    license: { name: "CC BY-SA 4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br" },
+    url: "https://github.com/Z-Anatomy/Models-of-human-anatomy",
+  },
+  {
+    name: "BodyParts3D, The Database Center for Life Science",
+    detail: "origem dos modelos do Z-Anatomy",
+    license: { name: "CC BY-SA 2.1 Japan", url: "https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en" },
+    url: "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html",
+  },
+];
+
 export default function Page() {
   return (
     <>
@@ -21,6 +37,30 @@ export default function Page() {
         subtitle="Lanima · planner de estudos de Biomedicina. Uso pessoal, sem fins comerciais."
       />
       <Card className="max-w-xl">
+        <CardHeader title="Modelos do Atlas 3D" />
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          {ATLAS_CREDITS.map((c) => (
+            <li key={c.name} className="flex min-w-0 flex-col">
+              <span className="text-sm font-semibold wrap-break-word">{c.name}</span>
+              <span className="type-caption text-fg-2 wrap-break-word">
+                <a href={c.license.url} target="_blank" rel="noreferrer">
+                  {c.license.name}
+                </a>{" "}
+                · {c.detail} ·{" "}
+                <a href={c.url} target="_blank" rel="noreferrer">
+                  página original
+                </a>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="type-caption m-0 text-fg-2">
+          Os modelos convertidos seguem a mesma licença CC BY-SA 4.0 e podem ser baixados pelo app (
+          <a href="/atlas/LICENSE.txt">licença e créditos dos arquivos</a>). Células e tecidos foram modelados para o
+          Lanima.
+        </p>
+      </Card>
+      <Card className="mt-5 max-w-xl">
         <CardHeader title="Créditos" />
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {credits.map((c) => (
@@ -30,7 +70,6 @@ export default function Page() {
             </li>
           ))}
         </ul>
-        <p className="type-caption m-0 text-fg-2">Os créditos dos modelos 3D entram com o Atlas 3D.</p>
       </Card>
       <Card className="mt-5 max-w-xl">
         <CardHeader title="Sons do modo foco" />

@@ -1,0 +1,69 @@
+{
+  "$comment": "Which meshes of the Z-Anatomy Blender template (Startup.blend) make each Atlas structure. Names are matched without the side suffix (.l / .r); only meshes of the layer's system collection count, never the labels (.i, .j) or insertions (.e*, .o*). 'contexto' is the rest of the skeleton, shown but not selectable. Only bones and muscles: the CC BY-NC models of the template (inner ear, kidney) are never exported.",
+  "layers": {
+    "ossos": {
+      "system": "1: Skeletal system",
+      "maxTriangles": 2500,
+      "structures": {
+        "cranio": {
+          "collections": ["Cranium"],
+          "exclude": "^(Incus|Malleus|Stapes|Sinus of )",
+          "whole": true,
+          "triangles": 14000
+        },
+        "mandibula": {
+          "names": "^(Mandible|Lower .*(incisor|canine|premolar|molar tooth))$",
+          "whole": true,
+          "triangles": 5000
+        },
+        "clavicula": { "names": "^Clavicle$" },
+        "escapula": { "names": "^Scapula$", "triangles": 3000 },
+        "esterno": { "names": "^(Manubrium of sternum|Body of sternum|Xiphoid process)$", "whole": true },
+        "costelas": {
+          "names": "^((First|Second|Third|Fourth|Fifth|Sixth|Seventh|Eighth|Ninth|Tenth|Eleventh|Twelfth) rib|Costal cartilage of .* rib)$",
+          "triangles": 8000
+        },
+        "coluna-vertebral": {
+          "names": "^(Atlas \\(C1\\)|Axis \\(C2\\)|Vertebra [CTL]\\d+|Sacrum|Coccyx|Intervertebral disc .*)$",
+          "whole": true,
+          "triangles": 12000
+        },
+        "umero": { "names": "^Humerus$" },
+        "radio": { "names": "^Radius$" },
+        "ulna": { "names": "^Ulna$" },
+        "osso-do-quadril": { "names": "^Hip bone$" },
+        "femur": { "names": "^Femur$" },
+        "patela": { "names": "^Patella$" },
+        "tibia": { "names": "^Tibia$" },
+        "fibula": { "names": "^Fibula$" }
+      },
+      "context": {
+        "triangles": 16000,
+        "exclude": "(ligament|Ligament|membrane|pulposus|bursa|meniscus|Meniscus|Sinus of |^Incus|^Malleus|^Stapes|septal cartilage|alar cartilage|Nasal septal)"
+      }
+    },
+    "musculos": {
+      "system": "4: Muscular system",
+      "maxTriangles": 3500,
+      "structures": {
+        "esternocleidomastoideo": { "names": "^Sternocleidomastoid muscle$" },
+        "trapezio": { "names": "^(Descending|Transverse|Ascending) part of trapezius muscle$" },
+        "deltoide": { "names": "^(Clavicular|Acromial|Scapular spinal) part of deltoid muscle$" },
+        "peitoral-maior": {
+          "names": "^(Clavicular head of pectoralis major muscle|Sternocostal head of pectoralis major muscle|\\(Abdominal part of pectoralis major muscle\\))$"
+        },
+        "biceps-braquial": { "names": "^(Long|Short) head of biceps brachii$" },
+        "triceps-braquial": { "names": "^(Long|Lateral|Medial) head of triceps brachii$" },
+        "reto-do-abdome": { "names": "^Rectus abdominis muscle$" },
+        "obliquo-externo": { "names": "^External abdominal oblique muscle$" },
+        "gluteo-maximo": { "names": "^Gluteus maximus muscle$" },
+        "quadriceps-femoral": {
+          "names": "^(Rectus femoris|Vastus lateralis|Vastus medialis|Vastus intermedius) muscle$"
+        },
+        "sartorio": { "names": "^Sartorius muscle$" },
+        "gastrocnemio": { "names": "^(Lateral|Medial) head of gastrocnemius$" },
+        "tibial-anterior": { "names": "^Tibialis anterior muscle$" }
+      }
+    }
+  }
+}

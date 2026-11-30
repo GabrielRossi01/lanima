@@ -121,6 +121,79 @@ test.describe("Atlas 3D", () => {
     await expect(stage(page).locator("canvas")).toBeVisible();
   });
 
+  test("o modelo do Z-Anatomy: tocar no osso real seleciona, e fica no aparelho para depois", async ({
+    page,
+    account,
+    browserName,
+  }) => {
+    expect(account.id).toBeTruthy();
+    if (browserName === "chromium") {
+      // The service worker in charge first, so it sees the models' download.
+      await page.goto("/inicio");
+      await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30_000 });
+    }
+    await page.goto("/atlas");
+    const model = stage(page).locator("[data-modelo]");
+    await expect(model).toHaveAttribute("data-modelo", "z-anatomy", { timeout: 20_000 });
+    // The femur's label sits on the body's right femur (the screen's left); the left one, mirrored
+    // across the middle of the stage, has no label: a tap there hits the converted mesh itself.
+    const canvas = (await stage(page).locator("canvas").boundingBox())!;
+    const label = (await stage(page).getByRole("button", { name: "Fêmur" }).boundingBox())!;
+    const dot = { x: label.x + label.width - 15, y: label.y + label.height / 2 };
+    await page.mouse.click(canvas.x + canvas.width - (dot.x - canvas.x), dot.y);
+    await expect(panel(page).getByRole("heading", { name: "Fêmur" })).toBeVisible();
+
+    await page.getByRole("radio", { name: "Músculos" }).click();
+    await expect(model).toHaveAttribute("data-modelo", "z-anatomy", { timeout: 20_000 });
+    await expect(stage(page).getByRole("button", { name: "Deltoide" })).toBeInViewport();
+
+    // Kept by the service worker after the first look (Chromium: the Galaxy Tab).
+    if (browserName === "chromium") {
+      await expect
+        .poll(
+          () =>
+            page.evaluate(async () => {
+              const cache = await caches.open("atlas-models");
+              return (await cache.keys()).map((r) => new URL(r.url).pathname).sort();
+            }),
+          { timeout: 20_000 },
+        )
+        .toEqual(["/atlas/musculos.glb", "/atlas/ossos.glb"]);
+    }
+  });
+
+  test.describe("sem o arquivo do modelo", () => {
+    // page.route only sees the request while no service worker answers it.
+    test.use({ serviceWorkers: "block" });
+
+    test("offline na primeira vez, as formas simples no lugar, com os mesmos pontos", async ({ page, account }) => {
+      expect(account.id).toBeTruthy();
+      await page.route("**/atlas/*.glb*", (route) => route.abort("internetdisconnected"));
+      await page.goto("/atlas");
+      await expect(stage(page).locator("[data-modelo]")).toHaveAttribute("data-modelo", "simples");
+      await expect(stage(page).locator("canvas")).toBeVisible();
+      await stage(page).getByRole("button", { name: "Fêmur" }).click();
+      await expect(panel(page).getByRole("heading", { name: "Fêmur" })).toBeVisible();
+    });
+  });
+
+  test("os créditos dos modelos, no Atlas e em Sobre", async ({ page, account }) => {
+    expect(account.id).toBeTruthy();
+    await page.goto("/atlas");
+    await expect(page.getByText("Modelos: Z-Anatomy e BodyParts3D, CC BY-SA.")).toBeVisible();
+    await page.getByRole("link", { name: "Créditos" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Sobre e créditos" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Modelos do Atlas 3D" })).toBeVisible();
+    await expect(page.getByText("Z-Anatomy, The libre 3D atlas of anatomy")).toBeVisible();
+    await expect(page.getByText("BodyParts3D, The Database Center for Life Science")).toBeVisible();
+    await expect(page.getByRole("link", { name: "CC BY-SA 4.0" })).toHaveAttribute(
+      "href",
+      "https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br",
+    );
+    const license = await page.request.get("/atlas/LICENSE.txt");
+    expect(await license.text()).toContain("CC BY-SA 4.0");
+  });
+
   test("sem WebGL, o Atlas abre em 2D e avisa", async ({ page, account }) => {
     expect(account.id).toBeTruthy();
     await page.addInitScript(() => {

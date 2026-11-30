@@ -69,9 +69,25 @@ const vendorRules: RuntimeCaching[] = [
   },
 ];
 
+/**
+ * The Atlas 3D models (Ossos and Músculos, ~0.6 MB each): kept from the first time they are seen,
+ * then offline. Their URL carries a version (features/atlas/model-nodes.ts), so a new model is a new
+ * entry; the old ones leave by the limit.
+ */
+const atlasRules: RuntimeCaching[] = [
+  {
+    matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/atlas/") && url.pathname.endsWith(".glb"),
+    method: "GET",
+    handler: new CacheFirst({
+      cacheName: "atlas-models",
+      plugins: [new ExpirationPlugin({ maxEntries: 4 })],
+    }),
+  },
+];
+
 /*
  * App shell (precached build assets + /inicio), self-hosted fonts and pages via Serwist's default
- * runtime caching, with an offline fallback page. Phase 10 adds a cache for the 3D models.
+ * runtime caching, with an offline fallback page.
  */
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
@@ -83,7 +99,7 @@ const serwist = new Serwist({
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
-  runtimeCaching: [...supabaseRules, ...soundRules, ...vendorRules, ...defaultCache],
+  runtimeCaching: [...supabaseRules, ...soundRules, ...vendorRules, ...atlasRules, ...defaultCache],
   fallbacks: {
     entries: [
       {

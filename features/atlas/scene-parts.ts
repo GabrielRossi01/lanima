@@ -1,10 +1,11 @@
 import type { Layer } from "@/lib/atlas/model";
 
 /**
- * The shapes of the Atlas while the converted Z-Anatomy models aren't in (section 7.6: "use
- * primitives as stand-ins"): each structure of Ossos and Músculos is a few simple shapes at its
- * place in a 1.75 m body (y up, feet at 0, facing +z). Paired structures are mirrored. The neuron
- * and the tissue cuts are Lanima's own models and stay.
+ * The stand-ins of Ossos and Músculos (section 7.6: "use primitives as stand-ins"): shown while the
+ * converted Z-Anatomy model downloads, and instead of it when it can't be had (offline before the
+ * first download). Each structure is a few simple shapes at its place in a 1.75 m body (y up, feet
+ * at 0, facing +z), the real models' space. Paired structures are mirrored. The neuron and the
+ * tissue cuts are Lanima's own models.
  */
 
 export type Shape =

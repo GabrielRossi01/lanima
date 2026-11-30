@@ -1,0 +1,26 @@
+Lanima · Atlas 3D models (ossos.glb, musculos.glb)
+
+These files are derived from the Z-Anatomy Blender template: bones and muscles only, joined per
+structure, simplified and compressed for the app (scripts/atlas in the Lanima repository). They are
+distributed under the same license as their source:
+
+  Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+  https://creativecommons.org/licenses/by-sa/4.0/
+
+Attribution, as the source asks:
+
+  "Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0"
+  https://github.com/Z-Anatomy/Models-of-human-anatomy
+
+  "BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan"
+  https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html
+  https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en
+
+Z-Anatomy authors: Kousaku Okubo (original BodyParts3D model), Gauthier Kervyn (design, 3D,
+anatomy), Marcin Zielinski (Blender add-on), Lluis Vinent (app).
+
+Changes: meshes joined per structure and side, simplified (Blender Decimate), quantized and
+compressed (Meshopt); no materials, textures or labels. The template's CC BY-NC models (inner ear,
+kidney) are not included.
+
+The neuron and the tissue models of the Atlas are Lanima's own and are not in these files.
