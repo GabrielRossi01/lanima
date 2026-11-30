@@ -22,8 +22,10 @@ test.describe("Grupo", () => {
     page,
     account,
     context,
+    browserName,
   }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    // Playwright's WebKit has no clipboard permissions: the copied text is read on Chromium only.
+    if (browserName === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto("/grupo");
     await expect(page.getByRole("heading", { name: "Criar um grupo" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "O que o grupo vê" })).toBeVisible();
@@ -44,7 +46,9 @@ test.describe("Grupo", () => {
     await expect(sheet.getByText(created.invite_code)).toBeVisible();
     await sheet.getByRole("button", { name: "Copiar código" }).click();
     await expect(page.getByText("Código copiado", { exact: true })).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(created.invite_code);
+    if (browserName === "chromium") {
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(created.invite_code);
+    }
 
     await sheet.getByLabel("Nome do grupo").fill("Bio · turma B");
     await sheet.getByRole("button", { name: "Salvar" }).click();

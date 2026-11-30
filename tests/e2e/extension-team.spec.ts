@@ -28,8 +28,14 @@ const people = (page: Page) => page.getByRole("list", { name: "Pessoas da equipe
 const openTeam = (page: Page) => page.getByRole("tab", { name: "Equipe" }).click();
 
 test.describe("Equipe da extensão", () => {
-  test("quem coordena: a equipe com as horas, o código novo e remover alguém", async ({ page, account, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  test("quem coordena: a equipe com as horas, o código novo e remover alguém", async ({
+    page,
+    account,
+    context,
+    browserName,
+  }) => {
+    // Playwright's WebKit has no clipboard permissions: the copied text is read on Chromium only.
+    if (browserName === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     const bia = await classmate("Bia");
     const project = await seedProject(account, { name: "Hipertensão na comunidade", advisor: "Profa. Lima" });
     await seedTeam(project.id, [bia]);
@@ -56,7 +62,9 @@ test.describe("Equipe da extensão", () => {
     await expect(invite.getByText(code!, { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Copiar código" }).click();
     await expect(page.getByText("Código copiado")).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
+    if (browserName === "chromium") {
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
+    }
 
     await page.getByRole("button", { name: "Gerar código novo" }).click();
     await page

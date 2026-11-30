@@ -8,9 +8,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Supabase services the app doesn't use (yet): skipped to start faster.
+# Supabase services the app doesn't use: skipped to start faster. Realtime stays: the group's
+# activity and the extension board update live (phases 9 and the team).
 env:
-  SUPABASE_EXCLUDE: studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta,realtime
+  SUPABASE_EXCLUDE: studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
 
 jobs:
   check:
