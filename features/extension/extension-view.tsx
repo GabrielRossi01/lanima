@@ -29,6 +29,7 @@ import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { todayIn, type IsoDate } from "@/lib/dates/calendar";
 import {
+  assigneesByTask,
   coordinates,
   nextCoordinator,
   pickProject,
@@ -51,7 +52,7 @@ import { Board } from "./board";
 import { DocumentsTab } from "./documents-tab";
 import { EventSheet } from "./event-sheet";
 import { GalleryPreviewCard, GalleryTab, projectPhotos } from "./gallery-tab";
-import { HoursSheet, projectHours } from "./hours-sheet";
+import { HoursSheet, ownHours, projectHours } from "./hours-sheet";
 import { JoinProjectForm } from "./join-project";
 import { useOutbox } from "./outbox";
 import { PhotoViewer } from "./photo-viewer";
@@ -60,6 +61,7 @@ import { ProjectFormSheet } from "./project-form-sheet";
 import {
   teamError,
   useArchiveProject,
+  useAssignees,
   useDeleteProject,
   useEvents,
   useHours,
@@ -72,6 +74,7 @@ import {
 import { ScheduleTab } from "./schedule-tab";
 import { TaskSheet } from "./task-sheet";
 import { shareProjectInvite, TeamTab } from "./team-tab";
+import { useExtensionLive } from "./use-extension-live";
 
 const TABS = [
   { value: "quadro", label: "Quadro" },
@@ -121,6 +124,8 @@ export function ExtensionView() {
   const leave = useLeaveProject();
   const current = projects.data ? pickProject(projects.data, chosen) : null;
   const team = useTeam(current?.id);
+  const assignees = useAssignees();
+  useExtensionLive(current?.id);
 
   // A link from the search or Início (?projeto=) opens that project, and it stays the chosen one.
   const linkedProject = params.get("projeto");
@@ -193,8 +198,14 @@ export function ExtensionView() {
   const own = (rows: readonly { project_id: string }[]) => rows.filter((r) => r.project_id === project.id);
   const projectTasks = own(tasks.data!) as TaskRow[];
   const projectEvents = own(events.data!) as EventRow[];
+  // Everyone's hours (the report, the team's total) and hers (what she owes and manages).
   const entries = projectHours(hours.data!, queue, project.id);
-  const gallery = projectPhotos(photos.data!, queue, project.id);
+  const myEntries = ownHours(entries, userId);
+  const nameOf = new Map((team.data ?? []).map((p) => [p.user_id, p.name]));
+  const gallery = projectPhotos(photos.data!, queue, project.id).map((p) =>
+    p.user_id ? { ...p, author: nameOf.get(p.user_id) || undefined } : p,
+  );
+  const byTask = assigneesByTask(assignees.data ?? [], team.data ?? []);
 
   async function sendPhotos(list: FileList | null) {
     const picked = Array.from(list ?? []);
@@ -317,6 +328,7 @@ export function ExtensionView() {
               )}
               <Board
                 tasks={projectTasks}
+                assignees={byTask}
                 today={today!}
                 onOpen={(task) => setTaskEditing({ task, status: task.status as TaskStatus })}
                 onAdd={(status) => setTaskEditing({ task: null, status })}
@@ -326,7 +338,11 @@ export function ExtensionView() {
               aria-label="Resumo do projeto"
               className="grid min-w-0 grid-cols-1 content-start gap-4 md:grid-cols-2 xl:grid-cols-1"
             >
-              <HoursCard project={project} entries={entries}>
+              <HoursCard
+                project={project}
+                entries={myEntries}
+                teamMinutes={alone ? null : entries.reduce((sum, h) => sum + h.minutes, 0)}
+              >
                 <Button variant="secondary" size="s" icon={Plus} onClick={() => setRegistering(true)}>
                   Registrar horas
                 </Button>
@@ -410,7 +426,7 @@ export function ExtensionView() {
         onClose={() => setRegistering(false)}
         project={project}
         tasks={projectTasks}
-        entries={entries}
+        entries={myEntries}
         today={today!}
       />
 
@@ -429,6 +445,8 @@ export function ExtensionView() {
         today={today!}
         task={taskEditing?.task}
         status={taskEditing?.status}
+        people={team.data ?? []}
+        assigned={taskEditing?.task ? (byTask.get(taskEditing.task.id) ?? []).map((p) => p.user_id) : []}
       />
 
       <ProjectSwitcher

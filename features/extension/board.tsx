@@ -29,6 +29,7 @@ import { CalendarDays, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { toast } from "@/components/ui/toast";
+import { MemberAvatar } from "@/features/groups/group-sheet";
 import { cn } from "@/lib/cn";
 import type { IsoDate } from "@/lib/dates/calendar";
 import {
@@ -39,6 +40,7 @@ import {
   type LabelColor,
   type TaskRow,
   type TaskStatus,
+  type TeamPerson,
 } from "@/lib/extension/model";
 import { useOnline } from "@/lib/hooks/use-online";
 import { SUBJECT_BG } from "@/lib/subjects/colors";
@@ -83,8 +85,25 @@ const boardKeyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
 interface BoardProps {
   tasks: readonly TaskRow[];
   today: IsoDate;
+  /** Each card's responsibles (people of the team). */
+  assignees: ReadonlyMap<string, readonly Responsible[]>;
   onOpen: (task: TaskRow) => void;
   onAdd: (status: TaskStatus) => void;
+}
+
+type Responsible = Pick<TeamPerson, "user_id" | "name" | "avatar_path" | "is_me">;
+const NONE: readonly Responsible[] = [];
+
+/** "Folder educativo, Material, responsáveis: você e Bia". */
+function cardLabel(task: TaskRow, who: readonly Responsible[]): string {
+  const names = who.map((p) => (p.is_me ? "você" : p.name || "sem nome"));
+  const people =
+    names.length === 0
+      ? ""
+      : `, ${names.length === 1 ? "responsável" : "responsáveis"}: ${
+          names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} e ${names.at(-1)}`
+        }`;
+  return `${task.title}${task.label ? `, ${task.label}` : ""}${people}`;
 }
 
 /**
@@ -93,7 +112,7 @@ interface BoardProps {
  * (Space picks it up, the arrows move it, Space drops it; Enter opens it). Only the moved card is
  * written: its column and the midpoint between its new neighbours.
  */
-export function Board({ tasks, today, onOpen, onAdd }: BoardProps) {
+export function Board({ tasks, today, assignees, onOpen, onAdd }: BoardProps) {
   const online = useOnline();
   const move = useMoveTask();
   const columns = boardColumns(tasks);
@@ -209,7 +228,14 @@ export function Board({ tasks, today, onOpen, onAdd }: BoardProps) {
                 {layout[status].map((id) => {
                   const task = byId.get(id);
                   return task ? (
-                    <SortableCard key={id} task={task} today={today} onOpen={onOpen} disabled={!online} />
+                    <SortableCard
+                      key={id}
+                      task={task}
+                      who={assignees.get(id) ?? NONE}
+                      today={today}
+                      onOpen={onOpen}
+                      disabled={!online}
+                    />
                   ) : null;
                 })}
               </ul>
@@ -218,7 +244,14 @@ export function Board({ tasks, today, onOpen, onAdd }: BoardProps) {
         ))}
       </div>
       <DragOverlay dropAnimation={null}>
-        {active ? <CardBody task={active} today={today} className="rotate-1 shadow-float" /> : null}
+        {active ? (
+          <CardBody
+            task={active}
+            who={assignees.get(active.id) ?? NONE}
+            today={today}
+            className="rotate-1 shadow-float"
+          />
+        ) : null}
       </DragOverlay>
     </DndContext>
   );
@@ -269,11 +302,13 @@ function Column({
 
 function SortableCard({
   task,
+  who,
   today,
   onOpen,
   disabled,
 }: {
   task: TaskRow;
+  who: readonly Responsible[];
   today: IsoDate;
   onOpen: (task: TaskRow) => void;
   disabled: boolean;
@@ -293,16 +328,26 @@ function SortableCard({
         {...listeners}
         // Offline only dragging stops: the card still opens, so it isn't announced as disabled.
         aria-disabled={undefined}
-        aria-label={`${task.title}${task.label ? `, ${task.label}` : ""}`}
+        aria-label={cardLabel(task, who)}
         className="block w-full touch-manipulation text-left"
       >
-        <CardBody task={task} today={today} className={cn(isDragging && "opacity-40")} />
+        <CardBody task={task} who={who} today={today} className={cn(isDragging && "opacity-40")} />
       </button>
     </li>
   );
 }
 
-function CardBody({ task, today, className }: { task: TaskRow; today: IsoDate; className?: string }) {
+function CardBody({
+  task,
+  who,
+  today,
+  className,
+}: {
+  task: TaskRow;
+  who: readonly Responsible[];
+  today: IsoDate;
+  className?: string;
+}) {
   const done = task.status === "feito";
   const due = task.due_date ? dueLabel(task.due_date, today, done) : null;
   return (
@@ -332,16 +377,34 @@ function CardBody({ task, today, className }: { task: TaskRow; today: IsoDate; c
       >
         {task.title}
       </span>
-      {due && (
-        <span
-          className={cn(
-            "inline-flex items-center gap-1 self-end text-xs",
-            due.late ? "font-semibold text-danger-text" : "text-fg-2",
+      {(due || who.length > 0) && (
+        <span className="flex items-center justify-between gap-2">
+          {/* The names are in the card's label; here only the faces. */}
+          <span aria-hidden className="flex">
+            {who.map((p, i) => (
+              <MemberAvatar
+                key={p.user_id}
+                name={p.name}
+                path={p.avatar_path}
+                userId={p.user_id}
+                me={p.is_me}
+                size={32}
+                className={cn("ring-2 ring-surface", i > 0 && "-ml-1")}
+              />
+            ))}
+          </span>
+          {due && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 text-xs",
+                due.late ? "font-semibold text-danger-text" : "text-fg-2",
+              )}
+            >
+              <CalendarDays aria-hidden size={14} strokeWidth={1.75} />
+              {due.late && <span className="sr-only">Atrasada: </span>}
+              {due.text}
+            </span>
           )}
-        >
-          <CalendarDays aria-hidden size={14} strokeWidth={1.75} />
-          {due.late && <span className="sr-only">Atrasada: </span>}
-          {due.text}
         </span>
       )}
     </span>

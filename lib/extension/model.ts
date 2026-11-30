@@ -21,6 +21,22 @@ export type TeamPerson = Omit<Functions["extension_team"]["Returns"][number], "a
   avatar_path: string | null;
 };
 export type ProjectPreview = Functions["extension_project_preview"]["Returns"][number];
+export type AssigneeRow = Pick<Tables["extension_task_assignees"]["Row"], "task_id" | "user_id" | "project_id">;
+
+/** Each card's responsibles, as people of the team (one who left is no longer one). */
+export function assigneesByTask<P extends Pick<TeamPerson, "user_id" | "is_member">>(
+  rows: readonly AssigneeRow[],
+  people: readonly P[],
+): Map<string, P[]> {
+  const byId = new Map(people.filter((p) => p.is_member).map((p) => [p.user_id, p]));
+  const map = new Map<string, P[]>();
+  for (const row of rows) {
+    const person = byId.get(row.user_id);
+    if (!person) continue;
+    map.set(row.task_id, [...(map.get(row.task_id) ?? []), person]);
+  }
+  return map;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Team (20261130000001_extension_team.sql)

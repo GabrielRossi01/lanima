@@ -147,3 +147,55 @@ export async function teamOf(projectId: string) {
     code: project?.invite_code ?? null,
   };
 }
+
+/** The responsibles of a card, set "on another device" (the database ties them to the card's project). */
+export async function seedAssignees(projectId: string, taskId: string, people: readonly TestAccount[]) {
+  const { error } = await adminClient()
+    .from("extension_task_assignees")
+    .insert(people.map((p) => ({ task_id: taskId, user_id: p.id, project_id: projectId })));
+  if (error) throw error;
+}
+
+export async function assigneesOf(taskId: string) {
+  const { data, error } = await adminClient().from("extension_task_assignees").select("user_id").eq("task_id", taskId);
+  if (error) throw error;
+  return data.map((a) => a.user_id).sort();
+}
+
+/** A 1×1 PNG: the smallest photo the gallery takes. */
+const PIXEL = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+/** A photo sent "from another device": registered, stored and marked as uploaded. */
+export async function seedPhoto(account: TestAccount, projectId: string, caption: string) {
+  const id = crypto.randomUUID();
+  const storage_path = `${account.id}/${id}`;
+  const { error } = await adminClient().from("extension_photos").insert({
+    id,
+    user_id: account.id,
+    project_id: projectId,
+    mime_type: "image/png",
+    size_bytes: PIXEL.length,
+    storage_path,
+    caption,
+  });
+  if (error) throw error;
+  const stored = await adminClient()
+    .storage.from("extension")
+    .upload(storage_path, PIXEL, { contentType: "image/png" });
+  if (stored.error) throw stored.error;
+  const done = await adminClient()
+    .from("extension_photos")
+    .update({ uploaded_at: new Date().toISOString() })
+    .eq("id", id);
+  if (done.error) throw done.error;
+  return id;
+}
+
+/** Moves a card "on another device". */
+export async function moveTask(taskId: string, status: "a_fazer" | "fazendo" | "feito") {
+  const { error } = await adminClient().from("extension_tasks").update({ status, position: 99 }).eq("id", taskId);
+  if (error) throw error;
+}

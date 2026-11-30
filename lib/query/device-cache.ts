@@ -22,6 +22,7 @@ const PERSISTED = new Set([
   "extension-events",
   "extension-photos",
   "extension-team",
+  "extension-assignees",
   "group",
   "group-members",
   "group-ranking",

@@ -32,7 +32,17 @@ export interface HoursEntry {
   minutes: number;
   activity: string;
   task_id: string | null;
+  /** Who registered them (null: still in this device's queue, so hers). */
+  user_id: string | null;
   queued: boolean;
+}
+
+/** Hers: registered by her, or waiting in this device's queue. */
+export function ownHours<T extends Pick<HoursEntry, "user_id" | "queued">>(
+  entries: readonly T[],
+  userId: string | undefined,
+): T[] {
+  return entries.filter((e) => e.queued || (userId !== undefined && e.user_id === userId));
 }
 
 /** The project's hours: the server's, plus those queued here that it doesn't have yet. */
@@ -44,7 +54,9 @@ export function projectHours(
   const onServer = server.filter((h) => h.project_id === projectId);
   const known = new Set(onServer.map((h) => h.id));
   const queued = queue.flatMap((q) =>
-    q.kind === "hours" && q.hours.project_id === projectId && !known.has(q.id) ? [{ ...q.hours, queued: true }] : [],
+    q.kind === "hours" && q.hours.project_id === projectId && !known.has(q.id)
+      ? [{ ...q.hours, user_id: null, queued: true }]
+      : [],
   );
   return [...onServer.map((h) => ({ ...h, queued: false })), ...queued].sort(
     (a, b) => b.worked_on.localeCompare(a.worked_on) || Number(b.queued) - Number(a.queued),
@@ -56,6 +68,7 @@ interface HoursSheetProps {
   onClose: () => void;
   project: ProjectRow;
   tasks: readonly TaskRow[];
+  /** Hers only (ownHours): each one registers and deletes her own. */
   entries: readonly HoursEntry[];
   today: IsoDate;
 }
@@ -185,7 +198,7 @@ export function HoursSheet({ open, onClose, project, tasks, entries, today }: Ho
 
   if (mode === "todos") {
     return (
-      <Sheet open={open} onClose={onClose} title="Horas registradas" size="s">
+      <Sheet open={open} onClose={onClose} title="Suas horas registradas" size="s">
         <div className="flex flex-col gap-3">
           <Button variant="ghost" size="s" icon={ArrowLeft} onClick={() => setMode("registrar")} className="self-start">
             Registrar horas
@@ -212,7 +225,7 @@ export function HoursSheet({ open, onClose, project, tasks, entries, today }: Ho
       open={open}
       onClose={onClose}
       title="Registrar horas"
-      description={`Somam no total do projeto: ${Math.floor(entries.reduce((s, e) => s + e.minutes, 0) / 60)}h de ${project.required_hours}h exigidas.`}
+      description={`Somam nas suas horas: ${Math.floor(entries.reduce((s, e) => s + e.minutes, 0) / 60)}h de ${project.required_hours}h exigidas.`}
       size="s"
       footer={
         <>

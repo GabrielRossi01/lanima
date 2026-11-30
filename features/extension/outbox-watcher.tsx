@@ -40,12 +40,12 @@ export function ExtensionOutboxWatcher() {
           item.kind === "hours"
             ? {
                 title: "Um registro de horas não foi aceito",
-                description: `${formatMinutes(item.hours.minutes)} de “${item.hours.activity}”: o projeto pode ter sido excluído.`,
+                description: `${formatMinutes(item.hours.minutes)} de “${item.hours.activity}”: o projeto pode ter sido excluído, ou você não está mais na equipe.`,
                 tone: "danger",
               }
             : {
                 title: "Uma foto não foi aceita",
-                description: "O projeto pode ter sido excluído.",
+                description: "O projeto pode ter sido excluído, ou você não está mais na equipe.",
                 tone: "danger",
               },
         );

@@ -21,6 +21,10 @@ export interface GalleryPhoto {
   caption: string | null;
   taken_at: string;
   size_bytes: number;
+  /** Who sent it (null: still in this device's queue, so hers). */
+  user_id: string | null;
+  /** In a team: the name of who sent it (shown when it isn't hers). */
+  author?: string;
   queued: boolean;
   blob?: Blob;
 }
@@ -35,7 +39,7 @@ export function projectPhotos(
   const known = new Set(onServer.map((p) => p.id));
   const queued = queue.flatMap((q) =>
     q.kind === "photo" && q.photo.project_id === projectId && !known.has(q.id)
-      ? [{ ...q.photo, queued: true, blob: q.blob }]
+      ? [{ ...q.photo, user_id: null, queued: true, blob: q.blob }]
       : [],
   );
   return [...onServer.map((p) => ({ ...p, queued: false })), ...queued].sort((a, b) =>

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/
 import { useAuth } from "@/features/auth/auth-provider";
 import { readLocal, writeLocal } from "@/lib/db/local";
 import {
+  type AssigneeRow,
   type EventKind,
   type EventRow,
   type HoursRow,
@@ -18,6 +19,9 @@ import {
   teamErrorMessage,
 } from "@/lib/extension/model";
 import { useOneRead } from "@/lib/hooks/use-one-read";
+import type { Database } from "@/lib/supabase/database.types";
+
+type AssigneeInsert = Database["public"]["Tables"]["extension_task_assignees"]["Insert"];
 import { getSupabase } from "@/lib/supabase/client";
 import { DataError, friendlyError } from "@/lib/supabase/errors";
 import { keepPhoto, PHOTOS_BUCKET } from "./outbox";
@@ -35,6 +39,7 @@ export const eventsKey = (userId: string | undefined) => ["extension-events", us
 export const photosKey = (userId: string | undefined) => ["extension-photos", userId] as const;
 export const teamKey = (userId: string | undefined, projectId: string) =>
   ["extension-team", userId, projectId] as const;
+export const assigneesKey = (userId: string | undefined) => ["extension-assignees", userId] as const;
 /** A photo's file as an object URL (not persisted: it lives in the device's photo store). */
 const photoFileKey = (userId: string | undefined, id: string) => ["extension-photo-file", userId, id] as const;
 
@@ -214,7 +219,7 @@ export function useCreateTask() {
   const userId = useUserId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ projectId, form }: { projectId: string; form: TaskForm }) => {
+    mutationFn: async ({ projectId, form }: { projectId: string; form: TaskForm }): Promise<TaskRow> => {
       requireUser(userId);
       const column = (queryClient.getQueryData<TaskRow[]>(tasksKey(userId)) ?? []).filter(
         (t) => t.project_id === projectId && t.status === form.status,
@@ -279,6 +284,41 @@ export function useMoveTask() {
     async ({ id, status, position }) =>
       check(await getSupabase().from("extension_tasks").update({ status, position }).eq("id", id)),
   );
+}
+
+/** Who is responsible for each card, in every project of hers. */
+export function useAssignees() {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: assigneesKey(userId),
+    enabled: Boolean(userId),
+    queryFn: async (): Promise<AssigneeRow[]> =>
+      check(await getSupabase().from("extension_task_assignees").select("task_id, user_id, project_id")),
+  });
+}
+
+/** A card's responsibles become `next` (only the difference is written). */
+export function useSetAssignees() {
+  const userId = useUserId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ taskId, next }: { taskId: string; next: readonly string[] }) => {
+      const current = (queryClient.getQueryData<AssigneeRow[]>(assigneesKey(userId)) ?? [])
+        .filter((a) => a.task_id === taskId)
+        .map((a) => a.user_id);
+      const added = next.filter((id) => !current.includes(id));
+      const removed = current.filter((id) => !next.includes(id));
+      const table = () => getSupabase().from("extension_task_assignees");
+      if (removed.length > 0) check(await table().delete().eq("task_id", taskId).in("user_id", removed));
+      if (added.length > 0) {
+        // project_id is set by the database from the card (extension_task_assignees_check) and the
+        // app may not send it; the generated types can't know a trigger fills it.
+        const rows = added.map((user_id) => ({ task_id: taskId, user_id }));
+        check(await table().insert(rows as AssigneeInsert[]));
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: assigneesKey(userId) }),
+  });
 }
 
 export function useDeleteTask() {

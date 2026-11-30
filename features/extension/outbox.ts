@@ -160,8 +160,13 @@ async function sendHours(hours: QueuedHours): Promise<Outcome> {
     .abortSignal(AbortSignal.timeout(SEND_TIMEOUT_MS));
   if (!result.error) return "ok";
   if (retryable(result.status)) return "offline";
-  // The card was deleted meanwhile: the hours still count, without it.
-  if (result.error.code === "23503" && hours.task_id) return sendHours({ ...hours, task_id: null });
+  // The card was deleted meanwhile: the hours still count, without it. (Since the team, a card that
+  // is gone fails the team's policy, 42501, before its key: the same try without it tells them apart.)
+  if ((result.error.code === "23503" || result.error.code === "42501") && hours.task_id) {
+    return sendHours({ ...hours, task_id: null });
+  }
+  // 42501 without a card: she is no longer in the project's team (or it was deleted). Refused, never
+  // retried, so it doesn't stay stuck in the queue.
   console.error("[lanima] horas recusadas:", result.error.code, result.error.message);
   return "refused";
 }

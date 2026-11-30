@@ -360,7 +360,7 @@ test.describe("Horas de extensão", () => {
     await expect(sheet.getByRole("region", { name: "Últimos registros" })).toContainText("Visita à UBS do bairro");
     await sheet.getByRole("button", { name: "Ver os 2 registros" }).click();
 
-    const all = page.getByRole("dialog", { name: "Horas registradas" });
+    const all = page.getByRole("dialog", { name: "Suas horas registradas" });
     await expect(all.getByText("5h no total · 60h exigidas")).toBeVisible();
     await all.getByRole("button", { name: "Excluir 2h de “Treinamento com a orientadora”" }).click();
     await expect(all.getByText("3h no total · 60h exigidas")).toBeVisible();

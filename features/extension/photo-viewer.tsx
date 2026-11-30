@@ -68,6 +68,8 @@ function Viewer({
   const saveCaption = useSaveCaption();
   const remove = useDeletePhoto();
   const photo = photos[index];
+  // Only who sent a photo changes its caption or deletes it.
+  const mine = photo.queued || photo.user_id === userId;
   const { url, loading } = usePhotoUrl(photo);
   const [caption, setCaption] = useState(photo.caption ?? "");
   const [error, setError] = useState<string | undefined>();
@@ -153,15 +155,17 @@ function Viewer({
         <span className="flex-1 text-sm text-white/80" aria-live="polite">
           {index + 1} de {photos.length}
         </span>
-        <button
-          type="button"
-          aria-label="Excluir foto"
-          disabled={!photo.queued && !online}
-          onClick={() => setConfirming(true)}
-          className="flex size-11 items-center justify-center rounded-full hover:bg-white/10 disabled:opacity-40"
-        >
-          <Trash2 aria-hidden size={20} strokeWidth={1.75} />
-        </button>
+        {mine && (
+          <button
+            type="button"
+            aria-label="Excluir foto"
+            disabled={!photo.queued && !online}
+            onClick={() => setConfirming(true)}
+            className="flex size-11 items-center justify-center rounded-full hover:bg-white/10 disabled:opacity-40"
+          >
+            <Trash2 aria-hidden size={20} strokeWidth={1.75} />
+          </button>
+        )}
       </header>
 
       <div
@@ -209,8 +213,13 @@ function Viewer({
       </div>
 
       <footer className="flex flex-col gap-2 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),16px)] md:px-6">
-        <p className="m-0 text-[13px] text-white/75">{when}</p>
-        {photo.queued ? (
+        <p className="m-0 text-[13px] text-white/75">
+          {when}
+          {!mine && ` · Foto de ${photo.author || "alguém da equipe"}`}
+        </p>
+        {!mine ? (
+          photo.caption && <p className="m-0 text-sm text-white">{photo.caption}</p>
+        ) : photo.queued ? (
           <p className="m-0 flex items-center gap-2 text-sm text-white/85">
             <CloudOff aria-hidden size={16} strokeWidth={2} />
             Na fila: sobe quando a conexão voltar. A legenda pode ser escrita depois.

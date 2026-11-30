@@ -22,7 +22,11 @@ export function useGroupLive(groupId: string | undefined) {
   useEffect(() => {
     if (!groupId || !userId) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // Removing a channel takes a moment: a channel being removed (the effect ran again) still gets
+    // events, and must not read everything a second time.
+    let stopped = false;
     const refresh = () => {
+      if (stopped) return;
       clearTimeout(timer);
       timer = setTimeout(() => {
         void queryClient.invalidateQueries({
@@ -48,6 +52,7 @@ export function useGroupLive(groupId: string | undefined) {
         if (status === "SUBSCRIBED") refresh();
       });
     return () => {
+      stopped = true;
       clearTimeout(timer);
       void supabase.removeChannel(channel);
     };

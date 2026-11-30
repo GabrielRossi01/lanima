@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import { clearPendingInvite, readPendingInvite, savePendingInvite } from "@/features/groups/pending-invite";
+import { ownHours } from "@/features/extension/hours-sheet";
 import {
+  assigneesByTask,
   coordinates,
   nextCoordinator,
   projectInviteHref,
@@ -48,6 +50,32 @@ describe("equipe do projeto", () => {
 
   it("o link do convite", () => {
     expect(projectInviteHref("HIP-7Q3")).toBe("/entrar/projeto/HIP-7Q3");
+  });
+
+  it("os responsáveis de cada cartão são pessoas da equipe; quem saiu não aparece", () => {
+    const people = [
+      { user_id: "ana", is_member: true },
+      { user_id: "bia", is_member: false },
+      { user_id: "caio", is_member: true },
+    ];
+    const rows = [
+      { task_id: "t1", user_id: "ana", project_id: "p" },
+      { task_id: "t1", user_id: "caio", project_id: "p" },
+      { task_id: "t2", user_id: "bia", project_id: "p" },
+    ];
+    const map = assigneesByTask(rows, people);
+    expect(map.get("t1")?.map((p) => p.user_id)).toEqual(["ana", "caio"]);
+    expect(map.has("t2")).toBe(false);
+  });
+
+  it("suas horas: as que você registrou e as que esperam na fila deste aparelho", () => {
+    const entries = [
+      { id: "1", user_id: "ana", queued: false },
+      { id: "2", user_id: "maria", queued: false },
+      { id: "3", user_id: null, queued: true },
+    ];
+    expect(ownHours(entries, "maria").map((e) => e.id)).toEqual(["2", "3"]);
+    expect(ownHours(entries, undefined).map((e) => e.id)).toEqual(["3"]);
   });
 });
 

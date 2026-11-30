@@ -1,6 +1,17 @@
 import { test as base, type Page } from "@playwright/test";
-import { createAccount, signIn } from "./helpers/accounts";
-import { seedHours, seedProject, seedTeam, teamOf } from "./helpers/extension";
+import { adminClient, createAccount, signIn } from "./helpers/accounts";
+import {
+  assigneesOf,
+  moveTask,
+  seedAssignees,
+  seedHours,
+  seedPhoto,
+  seedProject,
+  seedTasks,
+  seedTeam,
+  serverHours,
+  teamOf,
+} from "./helpers/extension";
 import { expect, test } from "./helpers/fixtures";
 import { classmate } from "./helpers/groups";
 import { describeHorizontalOverflow } from "./helpers/overflow";
@@ -118,6 +129,100 @@ test.describe("Equipe da extensão", () => {
       .click();
     await expect(page.getByRole("heading", { name: "Seu projeto de extensão" })).toBeVisible();
     expect((await teamOf(project.id)).coordinator).toBeNull();
+  });
+});
+
+test.describe("Quadro da equipe", () => {
+  test("responsáveis nos cartões, o quadro ao vivo, e só as suas horas e fotos", async ({ page, account }) => {
+    const ana = await classmate("Ana");
+    const project = await seedProject(ana, { name: "Hipertensão na comunidade" });
+    await seedTeam(project.id, [account]);
+    const [folder] = await seedTasks(ana, project.id, [{ title: "Folder educativo", status: "a_fazer", position: 1 }]);
+    await seedAssignees(project.id, folder.id, [ana]);
+    await seedHours(ana, project.id, [{ worked_on: "2026-11-20", minutes: 120, activity: "Reunião" }]);
+    await seedHours(account, project.id, [{ worked_on: "2026-11-21", minutes: 90, activity: "Folder" }]);
+    await seedPhoto(ana, project.id, "Barraca de aferição");
+
+    await page.goto("/extensao");
+    const folderCard = page.getByRole("button", { name: /^Folder educativo/ });
+    await expect(folderCard).toHaveAccessibleName("Folder educativo, responsável: Ana");
+    // Hers, and the team's.
+    await expect(page.getByText("Suas horas de extensão")).toBeVisible();
+    await expect(page.getByRole("progressbar", { name: "Horas de extensão feitas" })).toHaveAttribute(
+      "aria-valuenow",
+      "3",
+    );
+    await expect(page.getByText("Equipe: 3h30 registradas")).toBeVisible();
+
+    // She takes the folder too.
+    await folderCard.click();
+    const sheet = page.getByRole("dialog", { name: "Tarefa" });
+    await expect(sheet.getByRole("button", { name: "Ana" })).toHaveAttribute("aria-pressed", "true");
+    await sheet.getByRole("button", { name: "Você" }).click();
+    await expect(sheet.getByRole("button", { name: "Você" })).toHaveAttribute("aria-pressed", "true");
+    await expect(sheet.getByText("Criada por Ana.")).toBeVisible();
+    await sheet.getByRole("button", { name: "Salvar" }).click();
+    await expect(folderCard).toHaveAccessibleName(/responsáveis: (Ana e você|você e Ana)$/);
+    expect(await assigneesOf(folder.id)).toEqual([account.id, ana.id].sort());
+
+    // Ana moves it on her phone, and adds a card: this screen follows without reloading.
+    // (Realtime and its 0.8 s debounce: the wait covers that path, it is not a retry.)
+    await moveTask(folder.id, "feito");
+    await seedTasks(ana, project.id, [{ title: "Cartaz da feira", status: "a_fazer", position: 2 }]);
+    const done = page.getByRole("region", { name: "Feito", exact: true });
+    await expect(done.getByRole("button", { name: /^Folder educativo/ })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("button", { name: /^Cartaz da feira/ })).toBeVisible({ timeout: 10_000 });
+
+    // Her registrations only: the hours of Ana are not hers to delete.
+    await page.getByRole("button", { name: "Registrar horas" }).click();
+    const hours = page.getByRole("dialog", { name: "Registrar horas" });
+    await expect(hours.getByText("Somam nas suas horas: 1h de 60h exigidas.")).toBeVisible();
+    await hours.getByRole("button", { name: "Ver o registro" }).click();
+    const mine = page.getByRole("dialog", { name: "Suas horas registradas" });
+    await expect(mine.getByRole("button", { name: /^Excluir/ })).toHaveCount(1);
+    await expect(mine.getByText("Reunião")).toHaveCount(0);
+    await mine.getByRole("button", { name: "Fechar" }).click();
+
+    // The photo of Ana: seen, never deleted or captioned by her.
+    await page.getByRole("tab", { name: "Galeria" }).click();
+    await page.getByRole("button", { name: "Abrir foto: Barraca de aferição" }).click();
+    const viewer = page.getByRole("dialog", { name: "Foto da galeria" });
+    await expect(viewer.getByText(/· Foto de Ana$/)).toBeVisible();
+    await expect(viewer.getByText("Barraca de aferição", { exact: true })).toBeVisible();
+    await expect(viewer.getByRole("button", { name: "Excluir foto" })).toHaveCount(0);
+    await expect(viewer.getByLabel("Legenda")).toHaveCount(0);
+  });
+
+  test("fora da equipe com horas na fila: o registro não fica preso", async ({ page, account, context }) => {
+    const ana = await classmate("Ana");
+    const project = await seedProject(ana, { name: "Saúde na praça" });
+    await seedTeam(project.id, [account]);
+    await page.goto("/extensao");
+    await expect(page.getByRole("heading", { level: 1, name: "Saúde na praça" })).toBeVisible();
+
+    await context.setOffline(true);
+    await page.getByRole("button", { name: "Registrar horas" }).click();
+    const sheet = page.getByRole("dialog", { name: "Registrar horas" });
+    await sheet.getByLabel("Horas").fill("2");
+    await sheet.getByLabel("Atividade").fill("Visita à UBS");
+    await sheet.getByRole("button", { name: "Registrar 2h" }).click();
+    await expect(page.getByText("2h guardadas no aparelho")).toBeVisible();
+
+    // Meanwhile Ana removes her from the team.
+    await adminClient()
+      .from("extension_members")
+      .delete()
+      .eq("project_id", project.id)
+      .eq("user_id", account.id)
+      .then(({ error }) => {
+        if (error) throw error;
+      });
+    await context.setOffline(false);
+    await expect(page.getByText("Um registro de horas não foi aceito")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/você não está mais na equipe/)).toBeVisible();
+    expect(await serverHours(project.id)).toEqual([]);
+    // Out of the queue: not stuck, not sent again.
+    await expect(page.getByText(/registros? na fila/)).toHaveCount(0);
   });
 });
 

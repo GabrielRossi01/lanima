@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2, WifiOff } from "lucide-react";
+import { Check, Trash2, WifiOff } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -16,16 +16,19 @@ import {
   TASK_STATUS_LABEL,
   TASK_STATUSES,
   taskFormSchema,
+  teamMembers,
   type LabelColor,
   type TaskForm,
   type TaskRow,
   type TaskStatus,
+  type TeamPerson,
 } from "@/lib/extension/model";
 import { useOnline } from "@/lib/hooks/use-online";
 import { SUBJECT_BG, SUBJECT_COLOR_LABEL } from "@/lib/subjects/colors";
 import { fieldErrors } from "@/lib/subjects/subjects";
 import { friendlyError } from "@/lib/supabase/errors";
-import { useCreateTask, useDeleteTask, useUpdateTask } from "./queries";
+import { MemberAvatar } from "@/features/groups/group-sheet";
+import { useCreateTask, useDeleteTask, useSetAssignees, useUpdateTask } from "./queries";
 
 interface TaskSheetProps {
   open: boolean;
@@ -35,6 +38,10 @@ interface TaskSheetProps {
   /** Editing this card; else a new one in `status`. */
   task?: TaskRow | null;
   status?: TaskStatus;
+  /** The team (members chosen as responsible; anyone named as the card's author). */
+  people: readonly TeamPerson[];
+  /** Who is responsible for this card now. */
+  assigned: readonly string[];
 }
 
 function formOf(task: TaskRow | null | undefined, status: TaskStatus): TaskForm {
@@ -54,13 +61,24 @@ const STATUS_OPTIONS = TASK_STATUSES.map((value) => ({ value, label: TASK_STATUS
  * A card of the board: new ("Nova tarefa", the "+" of a column) or opened by a tap. Its column can
  * change here too, the way to move it without dragging. The board needs the internet.
  */
-export function TaskSheet({ open, onClose, projectId, today, task, status = "a_fazer" }: TaskSheetProps) {
+export function TaskSheet({
+  open,
+  onClose,
+  projectId,
+  today,
+  task,
+  status = "a_fazer",
+  people,
+  assigned,
+}: TaskSheetProps) {
   const online = useOnline();
   const create = useCreateTask();
   const update = useUpdateTask();
   const remove = useDeleteTask();
+  const setAssignees = useSetAssignees();
   const formId = useId();
   const [form, setForm] = useState<TaskForm>(() => formOf(task, status));
+  const [who, setWho] = useState<string[]>(() => [...assigned]);
   const [errors, setErrors] = useState<Partial<Record<keyof TaskForm, string>>>({});
   const [lastKey, setLastKey] = useState("");
   const key = `${open}-${task?.id}-${status}`;
@@ -68,11 +86,16 @@ export function TaskSheet({ open, onClose, projectId, today, task, status = "a_f
     setLastKey(key);
     if (open) {
       setForm(formOf(task, status));
+      setWho([...assigned]);
       setErrors({});
     }
   }
   const set = <K extends keyof TaskForm>(k: K, v: TaskForm[K]) => setForm((f) => ({ ...f, [k]: v }));
-  const busy = create.isPending || update.isPending;
+  const busy = create.isPending || update.isPending || setAssignees.isPending;
+  const members = teamMembers(people);
+  // Alone in the project, there is nobody to choose.
+  const choosing = members.length > 1;
+  const author = task?.user_id ? people.find((p) => p.user_id === task.user_id) : undefined;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -82,11 +105,11 @@ export function TaskSheet({ open, onClose, projectId, today, task, status = "a_f
       return;
     }
     try {
-      if (task) {
-        await update.mutateAsync({ id: task.id, form: parsed.data });
-      } else {
-        await create.mutateAsync({ projectId, form: parsed.data });
-      }
+      const id = task
+        ? (await update.mutateAsync({ id: task.id, form: parsed.data }), task.id)
+        : (await create.mutateAsync({ projectId, form: parsed.data })).id;
+      const changed = who.length !== assigned.length || who.some((p) => !assigned.includes(p));
+      if (choosing && changed) await setAssignees.mutateAsync({ taskId: id, next: who });
       onClose();
     } catch (error) {
       toast({ title: "Não foi possível salvar a tarefa", description: friendlyError(error), tone: "danger" });
@@ -150,6 +173,42 @@ export function TaskSheet({ open, onClose, projectId, today, task, status = "a_f
             onChange={(v) => set("status", v)}
           />
         </div>
+        {choosing && (
+          <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+            <legend className="mb-2 p-0 text-[13px] font-semibold text-fg">Responsáveis</legend>
+            <div className="flex flex-wrap gap-2">
+              {members.map((person) => {
+                const on = who.includes(person.user_id);
+                return (
+                  <button
+                    key={person.user_id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() =>
+                      setWho((list) => (on ? list.filter((p) => p !== person.user_id) : [...list, person.user_id]))
+                    }
+                    className={cn(
+                      "inline-flex min-h-11 items-center gap-2 rounded-full border py-1 pr-3.5 pl-1 text-sm font-medium text-fg transition-colors duration-150",
+                      on ? "border-accent bg-active" : "border-line-strong bg-surface",
+                    )}
+                  >
+                    <MemberAvatar
+                      name={person.name}
+                      path={person.avatar_path}
+                      userId={person.user_id}
+                      me={person.is_me}
+                      size={32}
+                      // Her face has the chosen chip's color: a ring keeps the circle visible.
+                      className={person.is_me ? "ring-2 ring-surface" : undefined}
+                    />
+                    {person.is_me ? "Você" : person.name || "Sem nome"}
+                    {on && <Check aria-hidden size={16} strokeWidth={2} />}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        )}
         <LabelPicker
           label={form.label}
           color={form.label_color}
@@ -166,6 +225,11 @@ export function TaskSheet({ open, onClose, projectId, today, task, status = "a_f
           error={errors.due_date}
         />
         <NotesField value={form.notes} error={errors.notes} onChange={(notes) => set("notes", notes)} />
+        {choosing && task && (
+          <p className="type-caption m-0 text-fg-2">
+            Criada por {author ? (author.is_me ? "você" : author.name || "alguém da equipe") : "alguém que saiu"}.
+          </p>
+        )}
       </form>
     </Sheet>
   );

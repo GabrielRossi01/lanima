@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { APP_TIME_ZONE } from "@/lib/dates/greeting";
-import { hoursProgress, nextEvent, type EventRow, type ProjectRow } from "@/lib/extension/model";
+import { formatMinutes, hoursProgress, nextEvent, type EventRow, type ProjectRow } from "@/lib/extension/model";
 
 const meetingFormat = new Intl.DateTimeFormat("pt-BR", {
   weekday: "short",
@@ -31,10 +31,14 @@ export function meetingWhen(iso: string): string {
 export function HoursCard({
   project,
   entries,
+  teamMinutes = null,
   children,
 }: {
   project: ProjectRow;
+  /** Hers (each student owes her own hours). */
   entries: readonly { minutes: number; queued: boolean }[];
+  /** In a team: everyone's hours together. */
+  teamMinutes?: number | null;
   children?: ReactNode;
 }) {
   const minutes = entries.reduce((sum, h) => sum + h.minutes, 0);
@@ -42,7 +46,9 @@ export function HoursCard({
   const progress = hoursProgress(minutes, project.required_hours);
   return (
     <Card padding="compact" className="flex flex-col gap-2.5">
-      <span className="text-[13px] text-fg-2">Horas de extensão</span>
+      <span className="text-[13px] text-fg-2">
+        {teamMinutes === null ? "Horas de extensão" : "Suas horas de extensão"}
+      </span>
       <div className="flex items-baseline gap-1.5">
         <span className="font-serif text-4xl leading-10 font-semibold text-fg">{progress.done}h</span>
         <span className="text-sm text-fg-2">de {progress.required}h exigidas</span>
@@ -51,6 +57,11 @@ export function HoursCard({
       {waiting > 0 && (
         <span role="status" className="text-xs text-fg-2">
           {waiting === 1 ? "1 registro na fila" : `${waiting} registros na fila`}: sobe quando a internet voltar.
+        </span>
+      )}
+      {teamMinutes !== null && (
+        <span className="text-[13px] text-fg-2">
+          Equipe: <strong className="font-semibold text-fg">{formatMinutes(teamMinutes)}</strong> registradas
         </span>
       )}
       {children}
