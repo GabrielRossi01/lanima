@@ -142,7 +142,7 @@ export default function Stage3D({ layer, selected, xray, onSelect, labelled, con
               onClick={() => onSelect(id)}
               style={{ left: point.x, top: point.y }}
               className={cn(
-                "pointer-events-auto absolute inline-flex h-9 -translate-y-1/2 items-center gap-2 rounded-full text-[13px] font-semibold whitespace-nowrap",
+                "pointer-events-auto absolute hit-44 inline-flex h-9 -translate-y-1/2 items-center gap-2 rounded-full text-[13px] font-semibold whitespace-nowrap",
                 side
                   ? // Dot last, its center (15 px from the right edge) on the point.
                     "-translate-x-[calc(100%-15px)] flex-row-reverse pr-2.5 pl-3.5"

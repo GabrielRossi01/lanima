@@ -29,9 +29,8 @@ export function Switch({ checked, onChange, label, description, disabled, classN
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cn(
-          "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200",
           // 44 px hit area around the 28 px track.
-          "before:absolute before:-inset-2 before:content-['']",
+          "relative hit-44 inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200",
           checked ? "border-btn bg-btn" : "border-line-strong bg-subtle",
         )}
       >

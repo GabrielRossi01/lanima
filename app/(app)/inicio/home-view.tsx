@@ -58,7 +58,7 @@ function ContinueStudying({ recent }: { recent: SubjectSummary[] }) {
       <CardHeader
         title="Continuar estudando"
         action={
-          <Link href="/materias" className="text-sm font-semibold">
+          <Link href="/materias" className="relative hit-44 inline-flex text-sm font-semibold">
             Todas as matérias
           </Link>
         }

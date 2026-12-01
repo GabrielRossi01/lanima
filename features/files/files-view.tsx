@@ -107,7 +107,7 @@ function ExportCard() {
         {body}
       </button>
     ) : (
-      <div className="flex items-start gap-3 py-1.5 opacity-60">{body}</div>
+      <div className="flex items-start gap-3 py-1.5">{body}</div>
     );
   };
   return (
@@ -185,7 +185,7 @@ export function FilesView() {
                 <select
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  className="h-10 max-w-[200px] rounded-full border border-line-strong bg-surface px-3 text-sm font-semibold text-fg"
+                  className="h-11 max-w-[200px] rounded-full border border-line-strong bg-surface px-3 text-sm font-semibold text-fg"
                 >
                   <option value={ALL_SUBJECTS}>Todas</option>
                   {usedSubjects.map((s) => (

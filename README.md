@@ -456,6 +456,24 @@ Medido em 1º/12/2026, no build de produção, com a sessão aberta e o cache do
   - o three.js, o pdf.js, o pdf-lib e o OCR ficam fora da abertura, e o mesmo teste confere isso.
 - **Medir de novo:** `LIGHTHOUSE=1 npx playwright test lighthouse --project=galaxy-tab-landscape` (acrescente `LH_PRESET=mobile` para o perfil de celular). O resultado sai no terminal e em um JSON por tela.
 
+## Acessibilidade (Fase 11)
+
+- **axe (WCAG 2.2 AA)** nas 17 telas principais, com conteúdo, nos dois temas e em três tamanhos de tela, e nas telas sem sessão (entrar, criar conta, convite, onboarding e offline) (`tests/e2e/a11y.spec.ts`). Nenhum problema sério ou crítico passa.
+- **Alvos de toque de 44×44 px** (seção 2):
+  - medidos como o dedo encontra o alvo: todo ponto de um quadrado de 44 px precisa cair no controle, e não no vizinho;
+  - onde o desenho aprovado tem menos de 44 px (botões pequenos, controles segmentados, chips, etiquetas), a utilidade `hit-44` estende a área de toque com um `::after` invisível, sem mudar o visual;
+  - os seletores compactos passaram a ter 44 px de altura.
+- **Exceções, marcadas no código com `data-target-exempt`:**
+  - no resumo, o texto de cada ponto é a própria frase (o mesmo caso de um link dentro de uma frase);
+  - as etiquetas de fonte ao lado dos pontos ficam com 24 px, o mínimo da WCAG 2.2 AA, porque uma área maior cobriria o ponto seguinte na lista.
+- **Teclado:**
+  - "Pular para o conteúdo" é o primeiro Tab e leva o foco ao conteúdo;
+  - o menu segue a ordem das telas;
+  - todo foco tem anel visível, no próprio controle ou na moldura do campo.
+- **Contraste:**
+  - o texto secundário do tema claro ficou um tom mais escuro (`#5E6569` em vez do `#60676B` dos mockups), para ter 4,5:1 também sobre o fundo de destaque (a sua linha numa lista, o cartão do perfil);
+  - `tests/unit/contrast.test.ts` confere cada par de cores nos dois temas.
+
 ## Estrutura
 
 ```

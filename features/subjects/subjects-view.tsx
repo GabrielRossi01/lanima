@@ -115,7 +115,7 @@ export function SubjectsView() {
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as SubjectSort)}
-            className="h-10 rounded-full border border-line-strong bg-surface px-3 text-sm font-semibold text-fg"
+            className="h-11 rounded-full border border-line-strong bg-surface px-3 text-sm font-semibold text-fg"
           >
             {SORTS.map((s) => (
               <option key={s.value} value={s.value}>

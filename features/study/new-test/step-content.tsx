@@ -37,7 +37,7 @@ function TopicChip({ label, on, onToggle }: { label: string; on: boolean; onTogg
       aria-pressed={on}
       onClick={onToggle}
       className={cn(
-        "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium",
+        "relative hit-44 inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium",
         on ? "border-transparent bg-hl-sky text-ink" : "border-line-strong bg-surface text-fg",
       )}
     >
@@ -301,7 +301,7 @@ export function StepContent(props: {
               <button
                 type="button"
                 onClick={props.onToggleAllTopics}
-                className="min-h-8 px-0.5 text-[13px] font-semibold text-accent"
+                className="relative hit-44 min-h-8 px-0.5 text-[13px] font-semibold text-accent"
               >
                 {onTopics === allTopics.length ? "Desmarcar todos" : "Marcar todos"}
               </button>

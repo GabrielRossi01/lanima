@@ -36,7 +36,7 @@ export function IconButton({
       title={label}
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-full p-0 transition-colors duration-150 disabled:opacity-50",
-        size === "m" ? "size-11" : "size-10",
+        size === "m" ? "size-11" : "relative hit-44 size-10",
         variants[variant],
         className,
       )}

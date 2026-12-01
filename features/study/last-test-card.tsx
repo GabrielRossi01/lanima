@@ -103,7 +103,10 @@ export function LastTestCard({ subjectId }: { subjectId: string }) {
       <CardHeader
         title="Último teste"
         action={
-          <Link href={`/estudo/resultado?tentativa=${last.id}`} className="text-[13px] font-semibold">
+          <Link
+            href={`/estudo/resultado?tentativa=${last.id}`}
+            className="relative hit-44 inline-flex text-[13px] font-semibold"
+          >
             Ver resultado
           </Link>
         }

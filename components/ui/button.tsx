@@ -19,7 +19,8 @@ const variants: Record<ButtonVariant, string> = {
 
 const sizes: Record<ButtonSize, string> = {
   m: "h-11 px-5 text-sm",
-  s: "h-10 px-4 text-sm",
+  // 40 px drawn, 44 px to the finger.
+  s: "relative hit-44 h-10 px-4 text-sm",
 };
 
 interface CommonProps {

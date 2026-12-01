@@ -75,7 +75,7 @@ export function UpcomingTestsBoard({ assessments, subjects, today }: UpcomingTes
       <CardHeader
         title="Próximas provas"
         action={
-          <Link href="/materias" className="text-sm font-semibold">
+          <Link href="/materias" className="relative hit-44 inline-flex text-sm font-semibold">
             Todas as matérias
           </Link>
         }

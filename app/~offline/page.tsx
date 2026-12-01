@@ -12,6 +12,7 @@ export default function Offline() {
       <OfflineReload />
       <EmptyState
         icon={WifiOff}
+        as="h1"
         title="Você está sem internet"
         description="Esta tela ainda não foi aberta neste aparelho. As telas que você já usou continuam funcionando offline."
         className="max-w-md bg-surface"

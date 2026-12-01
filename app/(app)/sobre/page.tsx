@@ -13,6 +13,9 @@ const credits = [
   { name: "Lucide", detail: "Ícones, licença ISC" },
 ];
 
+/** A link inside a sentence: underlined, not told apart by color alone (WCAG 1.4.1). */
+const TEXT_LINK = "underline underline-offset-2";
+
 /** The attribution the models' licenses ask for (section 7.6), with the license itself. */
 const ATLAS_CREDITS = [
   {
@@ -45,11 +48,11 @@ export default function Page() {
             <li key={c.name} className="flex min-w-0 flex-col">
               <span className="text-sm font-semibold wrap-break-word">{c.name}</span>
               <span className="type-caption text-fg-2 wrap-break-word">
-                <a href={c.license.url} target="_blank" rel="noreferrer">
+                <a href={c.license.url} target="_blank" rel="noreferrer" className={TEXT_LINK}>
                   {c.license.name}
                 </a>{" "}
                 · {c.detail} ·{" "}
-                <a href={c.url} target="_blank" rel="noreferrer">
+                <a href={c.url} target="_blank" rel="noreferrer" className={TEXT_LINK}>
                   {c.site}
                 </a>
               </span>
@@ -58,8 +61,10 @@ export default function Page() {
         </ul>
         <p className="type-caption m-0 text-fg-2">
           Os modelos convertidos seguem a mesma licença CC BY-SA 4.0 e podem ser baixados pelo app (
-          <a href="/atlas/LICENSE.txt">licença e créditos dos arquivos</a>). Células e tecidos foram modelados para o
-          Lanima.
+          <a href="/atlas/LICENSE.txt" className={TEXT_LINK}>
+            licença e créditos dos arquivos
+          </a>
+          ). Células e tecidos foram modelados para o Lanima.
         </p>
       </Card>
       <Card className="mt-5 max-w-xl">
@@ -83,7 +88,7 @@ export default function Page() {
               </span>
               <span className="type-caption text-fg-2 wrap-break-word">
                 {c.author} · {c.license} (domínio público) ·{" "}
-                <a href={c.url} target="_blank" rel="noreferrer">
+                <a href={c.url} target="_blank" rel="noreferrer" className={TEXT_LINK}>
                   página original
                 </a>
               </span>

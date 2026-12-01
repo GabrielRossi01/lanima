@@ -168,8 +168,9 @@ export function GlobalSearch({ today, className }: { today: IsoDate | null; clas
         value={query}
         onValueChange={setQuery}
         placeholder="Buscar matérias, provas…"
+        // The results are a region of links under the field, not a listbox: no combobox semantics
+        // (aria-expanded isn't allowed on a plain search field).
         aria-controls={open ? resultsId : undefined}
-        aria-expanded={open}
         className="w-full"
       />
       {open && (

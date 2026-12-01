@@ -24,6 +24,8 @@ const TEXT_PAIRS: Pair[] = [
   ["text-2", "surface"],
   ["text-2", "surface-alt"],
   ["text-2", "subtle"],
+  // Her row in a list, the profile card (axe found 4.47:1 with the mockups' #60676B).
+  ["text-2", "active"],
   ["accent", "bg"],
   ["accent", "surface"],
   ["accent", "surface-alt"],

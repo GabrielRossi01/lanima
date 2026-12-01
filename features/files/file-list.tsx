@@ -60,10 +60,11 @@ function NameCell({
         <button
           type="button"
           onClick={onOpen}
-          className="max-w-full truncate text-left text-sm font-semibold text-fg hover:underline"
+          // The name is cut inside, so the 44 px touch area around it isn't clipped.
+          className="relative hit-44 flex max-w-full text-left text-sm font-semibold text-fg hover:underline"
           title={file.name}
         >
-          {file.name}
+          <span className="min-w-0 truncate">{file.name}</span>
         </button>
         <StatusBadge status={status} />
         {detail && <span className="type-caption max-w-full text-fg-2">{detail}</span>}

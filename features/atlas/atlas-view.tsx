@@ -407,10 +407,12 @@ function StructureSearch({ onPick }: { onPick: (structure: Structure) => void })
   const results = searchStructures(query);
   return (
     <div className="relative w-full sm:w-72">
-      <label htmlFor={id} className="sr-only">
-        Buscar estrutura
-      </label>
-      <div className="flex h-11 items-center gap-2 rounded-full border border-line-strong bg-surface px-3.5 text-fg-2 focus-within:border-brand">
+      {/* The whole 44 px pill is the field's label: a tap anywhere on it focuses the search. */}
+      <label
+        htmlFor={id}
+        className="flex h-11 cursor-text items-center gap-2 rounded-full border border-line-strong bg-surface px-3.5 text-fg-2 focus-within:border-brand"
+      >
+        <span className="sr-only">Buscar estrutura</span>
         <Search aria-hidden size={18} strokeWidth={1.75} className="shrink-0" />
         <input
           id={id}
@@ -419,9 +421,9 @@ function StructureSearch({ onPick }: { onPick: (structure: Structure) => void })
           placeholder="Buscar estrutura"
           autoComplete="off"
           onChange={(e) => setQuery(e.target.value)}
-          className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-2"
+          className="min-w-0 flex-1 self-stretch bg-transparent text-sm text-fg outline-none placeholder:text-fg-2"
         />
-      </div>
+      </label>
       {query.trim() && (
         <ul
           aria-label="Estruturas encontradas"

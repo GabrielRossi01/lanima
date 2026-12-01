@@ -112,8 +112,13 @@ function useSourceFiles(summary: Summary | undefined) {
   };
 }
 
+/**
+ * A point's source tag: 24 px, beside the point's text. Kept at WCAG 2.2's 24 px (no larger hit area:
+ * in the dense list of points it would cover the next point); marked for the touch-target test.
+ */
 const sourceClasses =
   "inline-flex min-h-6 max-w-[220px] shrink-0 items-center gap-1 rounded-sm bg-surface-alt px-2 text-xs font-medium text-accent";
+const TARGET_EXEMPT = { "data-target-exempt": "fonte de um ponto: 24 px na lista densa de pontos" };
 
 /** A notebook page as a source: it opens in the notebook. */
 function NotebookSource({ page }: { page: NotebookDocument }) {
@@ -122,6 +127,7 @@ function NotebookSource({ page }: { page: NotebookDocument }) {
       href={editorHref(page.pageId)}
       aria-label={`Abrir fonte: ${page.name}`}
       className={cn(sourceClasses, "hover:bg-active")}
+      {...TARGET_EXEMPT}
     >
       <NotebookPen aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />
       <span className="truncate">{page.name}</span>
@@ -164,6 +170,7 @@ function SourceButton({
       onClick={() => void open()}
       aria-label={`Abrir fonte: ${label}`}
       className={cn(classes, "relative cursor-pointer hover:bg-active")}
+      {...TARGET_EXEMPT}
     >
       <FileText aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />
       <span className="truncate">{label}</span>
@@ -273,7 +280,9 @@ function PointRow({ point, path, editing, file, notebookPage, onPreview, onMark,
           onPointerUp={cancelHold}
           onPointerLeave={cancelHold}
           onContextMenu={(e) => e.preventDefault()}
-          className="flex-1 cursor-pointer border-0 bg-transparent p-0 text-left text-fg select-none"
+          className="min-h-6 flex-1 cursor-pointer border-0 bg-transparent p-0 text-left text-fg select-none"
+          // The point's own sentence is the target (like a link inside a sentence, WCAG 2.5.8).
+          data-target-exempt="o texto do ponto é a própria frase"
         >
           <span
             className="rounded-[4px] px-0.5 text-[15px] leading-[22px] [box-decoration-break:clone]"
@@ -306,7 +315,7 @@ function AddLine({ label, onAdd }: { label: string; onAdd: (text: string) => voi
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="h-10 self-start rounded-full border border-dashed border-line-strong bg-transparent px-3.5 text-[13px] font-semibold text-accent"
+        className="relative hit-44 h-10 self-start rounded-full border border-dashed border-line-strong bg-transparent px-3.5 text-[13px] font-semibold text-accent"
       >
         + {label}
       </button>
@@ -630,7 +639,7 @@ export function SummaryView({ id }: { id: string }) {
                   key={file.id}
                   type="button"
                   onClick={() => setPreview(file)}
-                  className="inline-flex h-6 max-w-[240px] items-center gap-1 rounded-sm bg-surface-alt px-2 text-xs font-medium text-accent"
+                  className="relative hit-44 inline-flex h-6 max-w-[240px] items-center gap-1 rounded-sm bg-surface-alt px-2 text-xs font-medium text-accent"
                 >
                   <FileText aria-hidden size={13} strokeWidth={1.75} className="shrink-0" />
                   <span className="truncate">{file.name}</span>

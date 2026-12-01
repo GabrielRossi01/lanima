@@ -14,7 +14,8 @@
   --surface-alt: #eef2f5;
   --subtle: #eceeed;
   --text: #1f2a33;
-  --text-2: #60676b;
+  /* The mockups' #60676B, a shade darker: 4.6:1 on --active too (rows marked as hers, the profile card). */
+  --text-2: #5e6569;
   --accent: #3e5566;
   --brand: #5d7a8c;
   --btn: #4b6577;
@@ -246,6 +247,22 @@
 }
 @utility touch-list {
   touch-action: pan-y;
+}
+/*
+ * A touch target of at least 44×44 px around a smaller control (section 2), without changing how it
+ * looks: an invisible ::after grows it to 44 on each side that is shorter. The element must be
+ * positioned (relative or absolute); a side already 44 or more doesn't grow, so neighbors in a row
+ * don't overlap.
+ */
+@utility hit-44 {
+  &::after {
+    content: "";
+    position: absolute;
+    top: min(0px, calc((100% - 44px) / 2));
+    bottom: min(0px, calc((100% - 44px) / 2));
+    left: min(0px, calc((100% - 44px) / 2));
+    right: min(0px, calc((100% - 44px) / 2));
+  }
 }
 
 @layer base {
