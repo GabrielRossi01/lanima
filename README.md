@@ -433,6 +433,29 @@ O template do Next 16.4 vem com `cacheComponents` e `partialPrefetching` ligados
   - a busca do Início acha estruturas pelo nome e pelos fatos.
 - **Sem migração:** a fonte da questão (`{ "atlas": "femur", "excerpt": … }`) cabe na coluna `questions.source`, que já é JSON.
 
+## Desempenho (Fase 11)
+
+Medido em 1º/12/2026, no build de produção, com a sessão aberta e o cache do navegador vazio.
+
+| Tela             | Tablet no Wi-Fi | Celular intermediário em 4G lento |
+| ---------------- | --------------- | --------------------------------- |
+| Início           | 100             | 70 (LCP 5,0 s)                    |
+| Matérias         | 100             | 73                                |
+| Resumos e testes | 100             | 66                                |
+| Caderno          | 100             | 68                                |
+| Atlas 3D         | 100             | 52                                |
+| Foco             | 100             | 72                                |
+
+- **"Tablet"** (a meta do spec, Performance ≥ 85): o perfil de rede e CPU "desktop" do Lighthouse com a tela de um tablet, que corresponde a um Galaxy Tab ou iPad recente no Wi-Fi. É o padrão do teste.
+- **"Celular"** (`LH_PRESET=mobile`): o perfil "mobile" do Lighthouse, um celular intermediário em 4G lento com CPU 4× mais lenta. Fica só como registro.
+  - Nesse perfil, o conteúdo do Início espera o JS rodar e os dados chegarem do Supabase pelo navegador (o app abre offline e lê a sessão no aparelho).
+  - Passar de 85 aqui exigiria buscar os dados no servidor e reestruturar o que carrega na abertura.
+- **JS inicial do Início:** 360 KB comprimidos, e um teste (`tests/e2e/performance.spec.ts`) trava em 370 KB. Os 200 KB do spec não cabem nesta arquitetura:
+  - React e Next somam ~110 KB, e o Supabase ~70 KB;
+  - o banco do aparelho (Dexie) e a validação (Zod) são usados pelos próprios cartões do Início;
+  - o three.js, o pdf.js, o pdf-lib e o OCR ficam fora da abertura, e o mesmo teste confere isso.
+- **Medir de novo:** `LIGHTHOUSE=1 npx playwright test lighthouse --project=galaxy-tab-landscape` (acrescente `LH_PRESET=mobile` para o perfil de celular). O resultado sai no terminal e em um JSON por tela.
+
 ## Estrutura
 
 ```
