@@ -74,7 +74,7 @@ export function SegmentedControl<T extends string>({
               "relative hit-44 inline-flex min-h-10 min-w-0 flex-auto items-center justify-center whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors duration-150",
               tone === "default"
                 ? checked
-                  ? "bg-surface text-fg shadow-card"
+                  ? "bg-segment-on text-fg shadow-card"
                   : "text-fg-2 hover:text-fg"
                 : checked
                   ? "bg-white text-night-900"

@@ -38,7 +38,8 @@ export function FilterChip({ selected, count, className, children, ...props }: F
       aria-pressed={selected}
       className={cn(
         "relative hit-44 inline-flex h-10 max-w-full items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors duration-150",
-        selected ? "border-fg bg-fg text-bg" : "border-line-strong bg-surface text-fg hover:bg-surface-alt",
+        // Selected: --deep with white text (#1F2A33 in the light theme, #3E5566 in the dark one, as in the mockups).
+        selected ? "border-deep bg-deep text-white" : "border-line-strong bg-surface text-fg hover:bg-surface-alt",
         className,
       )}
       {...props}

@@ -101,7 +101,8 @@ export function NotebookScreen() {
   };
 
   return (
-    <div className="flex h-dvh flex-col bg-bg">
+    // The desk around the page is --subtle (mockup Caderno), so the page stands out in both themes.
+    <div className="flex h-dvh flex-col bg-subtle">
       <header className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-line bg-surface px-[max(12px,env(safe-area-inset-left))] py-2 md:min-h-[72px] md:px-6">
         <button
           type="button"
@@ -151,7 +152,7 @@ export function NotebookScreen() {
         <nav
           aria-label="Páginas"
           className={cn(
-            "flex shrink-0 gap-3 bg-bg p-3",
+            "flex shrink-0 gap-3 bg-subtle p-3",
             "touch-pan-x flex-row items-start overflow-x-auto border-t border-line pb-[max(12px,env(safe-area-inset-bottom))]",
             "md:touch-list md:w-[120px] md:flex-col md:items-stretch md:overflow-x-visible md:overflow-y-auto md:border-t-0 md:border-l md:pb-3",
           )}

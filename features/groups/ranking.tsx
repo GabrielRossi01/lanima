@@ -46,7 +46,7 @@ function Step({ row, position }: { row: LeaderboardRow; position: 1 | 2 | 3 }) {
         className={cn(
           "flex w-full justify-center rounded-t-lg pt-2.5 font-serif text-4xl leading-none font-semibold",
           first
-            ? "h-[118px] bg-fg text-surface"
+            ? "h-[118px] bg-deep text-white"
             : position === 2
               ? "h-[90px] bg-active text-accent"
               : "h-20 bg-surface-alt text-accent",

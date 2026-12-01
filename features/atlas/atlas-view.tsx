@@ -190,7 +190,7 @@ export default function AtlasView() {
           {mode === "2d" && automatic && (
             <div
               role="status"
-              className="absolute inset-x-4 top-4 flex flex-wrap items-center gap-3 rounded-2xl border border-white/12 bg-[#141B21]/75 py-2.5 pr-3 pl-4"
+              className="absolute inset-x-4 top-4 flex flex-wrap items-center gap-3 rounded-lg border border-white/12 bg-[#141B21]/75 py-2.5 pr-3 pl-4"
             >
               <Layers aria-hidden size={18} strokeWidth={1.75} className="shrink-0 text-[#C2CFD8]" />
               <span className="min-w-0 flex-1 text-[13px] leading-[18px] text-[#D6DEE4]">
@@ -225,7 +225,7 @@ export default function AtlasView() {
               {layersOpen && (
                 <ul
                   aria-label="Camadas"
-                  className="absolute top-0 right-14 m-0 flex w-40 list-none flex-col gap-1 rounded-2xl border border-white/12 bg-[#141B21]/90 p-1.5"
+                  className="absolute top-0 right-14 m-0 flex w-40 list-none flex-col gap-1 rounded-lg border border-white/12 bg-[#141B21]/90 p-1.5"
                 >
                   {LAYERS.map((value) => (
                     <li key={value}>
@@ -255,7 +255,9 @@ export default function AtlasView() {
             />
           </div>
 
-          <p className="pointer-events-none absolute inset-x-0 bottom-4 m-0 px-16 text-center text-[13px] text-[#C2CFD8]">
+          {/* A pill (mockup), so the hint reads over the model; it stops short of the button column. */}
+          <p className="pointer-events-none absolute bottom-4 left-4 m-0 inline-flex max-w-[calc(100%-5.5rem)] items-center gap-2 rounded-full bg-[#141B21]/60 px-3.5 py-2 text-[13px] leading-[18px] text-[#C2CFD8] md:bottom-5 md:left-5">
+            {mode === "3d" && <RotateCw aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />}
             {mode === "3d"
               ? "Arraste para girar · pinça para zoom · toque num ponto"
               : "Toque num ponto para ver a estrutura"}

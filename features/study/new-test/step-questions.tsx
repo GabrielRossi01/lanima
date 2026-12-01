@@ -41,7 +41,7 @@ function FilterButton({ on, onClick, children }: { on: boolean; onClick: () => v
       onClick={onClick}
       className={cn(
         "h-9 rounded-full border px-3.5 text-[13px] font-medium tabular-nums",
-        on ? "border-fg bg-fg text-bg" : "border-line-strong bg-surface text-fg",
+        on ? "border-deep bg-deep text-white" : "border-line-strong bg-surface text-fg",
       )}
     >
       {children}

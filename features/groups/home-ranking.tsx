@@ -51,12 +51,16 @@ export function HomeRanking() {
       ) : lines.length === 0 ? (
         <p className="type-body m-0 text-fg-2">Ninguém pontuou ainda nesta semana.</p>
       ) : (
-        <ol aria-label="Ranking da semana" className="m-0 flex list-none flex-col gap-1.5 p-0">
+        <ol aria-label="Ranking da semana" className="m-0 flex list-none flex-col gap-2 p-0">
           {lines.map(({ row, position }) => (
             <li
               key={row.user_id}
               aria-current={row.is_me ? "true" : undefined}
-              className={cn("flex items-center gap-2.5 rounded-md px-2 py-1.5", row.is_me && "bg-active")}
+              // As in the mockups: every line on --surface-alt, hers on --active with a --brand outline.
+              className={cn(
+                "flex items-center gap-3 rounded-[14px] border-[1.5px] px-3 py-2.5",
+                row.is_me ? "border-brand bg-active" : "border-transparent bg-surface-alt",
+              )}
             >
               <span className="w-5 text-center text-sm font-bold text-fg-2">{position}</span>
               <MemberAvatar name={row.name} path={row.avatar_path} userId={row.user_id} me={row.is_me} size={32} />

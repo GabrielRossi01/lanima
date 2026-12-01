@@ -323,7 +323,7 @@ export function PageEditor({ page, userId, theme, pageNumber, onAddPage }: PageE
   const engine = () => engineRef.current;
 
   return (
-    <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-bg">
+    <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-subtle">
       <div
         ref={viewportRef}
         data-testid="folha"

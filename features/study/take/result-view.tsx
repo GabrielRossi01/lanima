@@ -273,7 +273,7 @@ export function ResultView() {
 
       <section
         aria-label="Resultado"
-        className="mb-5 flex flex-wrap items-center gap-x-7 gap-y-4 rounded-3xl bg-deep px-6 py-5 text-white"
+        className="mb-5 flex flex-wrap items-center gap-x-7 gap-y-4 rounded-[24px] bg-deep px-6 py-5 text-white"
       >
         <div className="flex flex-col">
           <span className="text-[11px] font-semibold tracking-[1px] text-on-deep-2 uppercase">Resultado</span>

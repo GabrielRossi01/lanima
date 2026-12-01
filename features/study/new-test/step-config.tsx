@@ -83,7 +83,7 @@ export function StepConfig({
             {DIFFICULTIES.map((d) => (
               <div
                 key={d}
-                className="flex flex-wrap items-center gap-3.5 rounded-2xl border border-line bg-surface px-3.5 py-3 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto]"
+                className="flex flex-wrap items-center gap-3.5 rounded-lg border border-line bg-surface px-3.5 py-3 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto]"
               >
                 <DifficultyBadge level={d} />
                 <span className="min-w-0 flex-[1_1_160px] text-[13px] leading-[18px] text-fg-2 md:flex-none">
@@ -162,7 +162,7 @@ export function StepConfig({
                     })
                   }
                   className={cn(
-                    "flex flex-1 flex-col gap-0.5 rounded-2xl px-4 py-3.5 text-left",
+                    "flex flex-1 flex-col gap-0.5 rounded-lg px-4 py-3.5 text-left",
                     on ? "border-[1.5px] border-brand bg-active" : "border border-line bg-surface",
                   )}
                 >

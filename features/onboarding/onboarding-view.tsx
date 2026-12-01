@@ -378,7 +378,7 @@ function GoalStep({ onBack }: { onBack: () => void }) {
               onClick={() => setGoal(p)}
               className={cn(
                 "inline-flex h-11 items-center rounded-full border px-4 text-sm font-medium transition-colors duration-150",
-                goal === p ? "border-fg bg-fg text-bg" : "border-line-strong bg-surface text-fg",
+                goal === p ? "border-deep bg-deep text-white" : "border-line-strong bg-surface text-fg",
               )}
             >
               {formatFocusGoal(p)}

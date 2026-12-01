@@ -20,6 +20,7 @@ const TEXT_PAIRS: Pair[] = [
   ["text", "surface-alt"],
   ["text", "subtle"],
   ["text", "active"],
+  ["text", "segment-on"],
   ["text-2", "bg"],
   ["text-2", "surface"],
   ["text-2", "surface-alt"],
