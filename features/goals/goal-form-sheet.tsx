@@ -184,7 +184,9 @@ export function GoalFormSheet({ open, onClose, today, subjects, goal }: GoalForm
                   onClick={() => set("duration_min", m)}
                   className={cn(
                     "inline-flex h-11 items-center rounded-full border px-4 text-sm font-medium transition-colors duration-150",
-                    form.duration_min === m ? "border-deep bg-deep text-white" : "border-line-strong bg-surface text-fg",
+                    form.duration_min === m
+                      ? "border-deep bg-deep text-white"
+                      : "border-line-strong bg-surface text-fg",
                   )}
                 >
                   {formatDuration(m)}
