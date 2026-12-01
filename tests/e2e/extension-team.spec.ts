@@ -65,6 +65,9 @@ test.describe("Equipe da extensão", () => {
     if (browserName === "chromium") {
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
     }
+    // On a phone the toast sits over "Gerar código novo" (a tap there hits the toast): closed first.
+    await page.getByRole("button", { name: "Dispensar aviso" }).click();
+    await expect(page.getByText("Código copiado")).toBeHidden();
 
     await page.getByRole("button", { name: "Gerar código novo" }).click();
     await page
