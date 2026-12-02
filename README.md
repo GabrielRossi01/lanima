@@ -79,8 +79,14 @@ Antes do primeiro deploy da Fase 2, crie o projeto no Supabase (próxima seção
 | `GOOGLE_GENERATIVE_AI_API_KEY`         | Fase 6: chave gratuita do Google AI Studio (seção “IA grátis”)                |
 | `GROQ_API_KEY`                         | Fase 6: chave gratuita da Groq (reserva)                                      |
 | `AI_PRIMARY_*` / `AI_FALLBACK_*` / …   | Fase 6: os mesmos valores do `.env.example` (provedores, modelos, limites)    |
+| `SUPABASE_SECRET_KEY`                  | Fase 11: Supabase → Project Settings → API Keys → Secret key (`sb_secret_…`)  |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`         | Fase 11, notificações: `npx web-push generate-vapid-keys` (a pública)         |
+| `VAPID_PRIVATE_KEY`                    | Fase 11, notificações: a privada do mesmo par                                 |
+| `CRON_SECRET`                          | Fase 11, notificações: um valor longo e aleatório                             |
 
-As chaves de IA **não** levam `NEXT_PUBLIC_`: ficam só no servidor (as rotas `/api/ai/*`). Depois de mudar variáveis, faça **Deployments → ⋯ → Redeploy**: as `NEXT_PUBLIC_*` entram no código no momento do build.
+As chaves de IA, a `SUPABASE_SECRET_KEY`, a `VAPID_PRIVATE_KEY` e o `CRON_SECRET` **não** levam `NEXT_PUBLIC_`: ficam só no servidor. Depois de mudar variáveis, faça **Deployments → ⋯ → Redeploy**: as `NEXT_PUBLIC_*` entram no código no momento do build.
+
+As notificações usam a **Vercel Cron** (`vercel.json`): `/api/cron/manha` às 11h UTC (8h em São Paulo) e `/api/cron/noite` às 23h UTC (20h). No plano Hobby, cada tarefa roda uma vez por dia, em algum minuto dentro da hora marcada. Elas aparecem em **Settings → Cron Jobs** depois do deploy.
 
 ## Supabase grátis (projeto de verdade)
 
@@ -474,6 +480,49 @@ Medido em 1º/12/2026, no build de produção, com a sessão aberta e o cache do
   - o texto secundário do tema claro ficou um tom mais escuro (`#5E6569` em vez do `#60676B` dos mockups), para ter 4,5:1 também sobre o fundo de destaque (a sua linha numa lista, o cartão do perfil);
   - `tests/unit/contrast.test.ts` confere cada par de cores nos dois temas.
 
+## Modo escuro (Fase 11)
+
+- Os 17 mockups `*-Escuro` foram comparados com o app tela a tela. Os 12 tokens do tema escuro já eram os dos mockups.
+- Ajustados para ficar como neles:
+  - chips selecionados e o 1º lugar do pódio em `--deep` com texto branco;
+  - a opção escolhida de um controle segmentado (Semana | Mês, Claro | Escuro) com um token próprio, `--segment-on`;
+  - as linhas do ranking do Início, a sua em destaque;
+  - a mesa em volta da página do caderno (`--subtle`) e a dica do Atlas como uma pílula sobre o modelo;
+  - cantos `rounded-2xl` e `rounded-3xl`, que não existem no tema do Lanima e apareciam retos.
+
+## Exportar e excluir os dados (Fase 11)
+
+- **Exportar meus dados** (Perfil → Privacidade e dados): um `.zip` feito no próprio aparelho.
+  - **Tudo:** os dados em JSON (`dados/`, um arquivo por tipo), cada caderno em PDF, os arquivos enviados por matéria, os documentos e as fotos da extensão e a foto de perfil.
+  - **Só os dados:** só o JSON.
+  - Acima de 150 MB, sai em partes numeradas, e cada parte abre sozinha. Um zip de 250 MB pode derrubar o Safari do iPad.
+  - Vai só o que é da pessoa: do grupo e das equipes da extensão, só as linhas dela. O uso da IA e o texto lido dos arquivos ficam de fora.
+  - Um arquivo que não puder ser lido fica de fora, e a tela e o `LEIA-ME.txt` dizem qual.
+  - No iPhone e no iPad, "Baixar" abre o menu de compartilhar ("Salvar em Arquivos").
+- **Excluir conta**: digitar EXCLUIR e depois o código que chega por e-mail (o mesmo do login).
+  - A função `delete_my_account()` só apaga com um login por código nos últimos 10 minutos (o `amr` do token). Um aparelho esquecido conectado não consegue apagar a conta.
+  - Antes, o app apaga os arquivos guardados pela Storage API, porque o banco não deixa apagar arquivos por SQL. A função recusa se sobrar algum.
+  - Grupo e projeto de extensão passam para o membro mais antigo; sem mais ninguém, vão junto com a conta. Os cartões que a pessoa criou no quadro de uma equipe ficam, sem autor.
+
+## Notificações (Fase 11)
+
+- **Opcionais**: o app funciona igual sem elas. São ativadas por aparelho, em Perfil → Notificações. No iPhone e no iPad, só com o app instalado na tela de início (iOS 16.4 ou mais recente).
+- **8h:**
+  - **Provas e entregas**, 3 dias e 1 dia antes, com quantos tópicos da matéria faltam.
+  - **Lembrete de estudo**, com os tópicos "Para revisar" dos últimos 30 dias. Os testes pela metade ficam só no aparelho até terminarem, então o servidor não os conta.
+- **20h: Atividade do grupo**, quando alguém passa você no ranking da semana.
+  - `push_rank_overtakes()` lê o ranking de cada pessoa como ela o vê e compara com o da última rodada.
+- **No máximo um aviso de cada tipo por dia** (`push_sent`), mesmo que a tarefa rode duas vezes.
+- **Aparelhos que saíram:** inscrições que o serviço de push recusa (404 ou 410) são apagadas.
+- **Tablet compartilhado:** sair da conta desinscreve o aparelho. Num tablet compartilhado, o navegador passa para quem ativou por último (`save_push_subscription`).
+- **Configuração:** as chaves VAPID e o `CRON_SECRET` ficam no `.env.local` e na Vercel (tabela acima). O E2E gera um par só para cada execução.
+
+## Ajustes depois da Fase 11
+
+- **Caderno:** caneta e lápis com 10 cores. Entraram preto, azul-marinho, rosa-pink e marrom. Na página escura, o preto vira branco, como o grafite.
+- **Avaliações:** novo tipo **Substitutiva**. Conta como prova e aparece em âmbar escuro (`--sub`) no quadro de próximas provas e no cartão da matéria, e com fundo âmbar claro na lista.
+- **Resumos e testes:** os avisos não dizem mais que o serviço de IA é gratuito.
+
 ## Estrutura
 
 ```
@@ -481,6 +530,7 @@ app/                  rotas (App Router); (app) com menu, (full) em tela cheia
   globals.css         tokens, escala tipográfica, utilitários
   sw.ts               fonte do service worker
   serwist/[path]/     gera /serwist/sw.js
+  api/cron/[turno]/   rodadas de notificações (Vercel Cron)
   design/             página de componentes
 components/ui/        componentes-base
 components/layout/    AppShell, navegação, instalação, tema
@@ -492,7 +542,8 @@ scripts/atlas/        conversão dos modelos do Z-Anatomy (Blender + Meshopt)
 lib/                  tema, PWA, datas, cores, Supabase, regras de login e perfil; extract/ (leitura de PDF, Word, slides e OCR);
                       ai/ (provedores, prompts, schemas, cota); study/ (correção, resumo, PDFs);
                       ink/ (traços, desenho, câmera, caneta e palma, borracha e seleção); notebook/ (modelo, sincronização, PDF);
-                      extension/ (modelo, horários de São Paulo, relatório em PDF); atlas/ (estruturas, busca, fonte das questões)
+                      extension/ (modelo, horários de São Paulo, relatório em PDF); atlas/ (estruturas, busca, fonte das questões);
+                      export/ (o que vai no zip e as partes); account/ (excluir conta); push/ (textos, envio e inscrição)
 proxy.ts              renova o cookie da sessão (Next 16: antigo middleware)
 supabase/             config local, migrações, seed, testes de RLS e modelo de e-mail
 tests/unit/           Vitest
@@ -500,6 +551,7 @@ tests/e2e/            Playwright
 design-reference/     mockups aprovados (somente leitura)
 ```
 
-## Próximas seções deste README
+## Depois da Fase 11
 
-Chegam com a fase 11 (acabamento): notificações, exportar e apagar os dados, auditoria de acessibilidade e desempenho.
+1. Plano de capacidade: quantas pessoas cabem nos planos gratuitos (Supabase, Vercel e IA).
+2. Página de apresentação para outros estudantes.
