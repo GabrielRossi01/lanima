@@ -113,3 +113,46 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+/**
+ * Notifications (Perfil › Notificações): the server sends { title, body, url, tag } at 8h and 20h
+ * (lib/push/server.ts). A tag per kind: a new one replaces the old one of the same kind.
+ */
+self.addEventListener("push", (event) => {
+  let data: { title?: string; body?: string; url?: string; tag?: string } = {};
+  try {
+    data = event.data?.json() ?? {};
+  } catch {
+    data = { body: event.data?.text() };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || "Lanima", {
+      body: data.body,
+      tag: data.tag,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/badge-96.png",
+      lang: "pt-BR",
+      data: { url: data.url || "/inicio" },
+    }),
+  );
+});
+
+/** Touching it opens the screen it talks about, in the app's window when one is open. */
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const path = (event.notification.data as { url?: string } | null)?.url || "/inicio";
+  // Only the app's own screens.
+  const target = new URL(path.startsWith("/") ? path : "/inicio", self.location.origin);
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const open = windows.find((w) => new URL(w.url).origin === target.origin);
+      if (open) {
+        await open.focus();
+        await open.navigate(target.href);
+        return;
+      }
+      await self.clients.openWindow(target.href);
+    })(),
+  );
+});

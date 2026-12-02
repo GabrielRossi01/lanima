@@ -28,6 +28,7 @@ import { friendlyError } from "@/lib/supabase/errors";
 import { AvatarPicker } from "./avatar-picker";
 import { DeleteAccountSheet } from "./delete-sheet";
 import { ExportDataSheet } from "./export-sheet";
+import { NotificationsCard } from "./notifications-card";
 import { useAvatarUrl, useProfile, useUpdateProfile } from "./queries";
 
 function detailsOf(profile: Profile) {
@@ -204,7 +205,7 @@ function PrivacyCard({ profile }: { profile: Profile }) {
   );
 }
 
-/** Perfil e configurações (Perfil.html). Notifications arrive later in phase 11. */
+/** Perfil e configurações (Perfil.html). */
 export function ProfileView() {
   const { data: profile, isError, refetch } = useProfile();
 
@@ -233,6 +234,7 @@ export function ProfileView() {
           <CardHeader title="Aparência" />
           <ThemePicker className="w-full" />
         </Card>
+        <NotificationsCard profile={profile} />
         <PrivacyCard profile={profile} />
         <Card padding="compact">
           <CardHeader title="Sobre" />

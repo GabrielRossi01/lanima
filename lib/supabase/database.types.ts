@@ -1030,6 +1030,9 @@ export type Database = {
           id: string;
           institution: string;
           name: string;
+          notify_assessments: boolean;
+          notify_group: boolean;
+          notify_study: boolean;
           onboarding_completed_at: string | null;
           semester: number | null;
           show_in_ranking: boolean;
@@ -1050,6 +1053,9 @@ export type Database = {
           id: string;
           institution?: string;
           name?: string;
+          notify_assessments?: boolean;
+          notify_group?: boolean;
+          notify_study?: boolean;
           onboarding_completed_at?: string | null;
           semester?: number | null;
           show_in_ranking?: boolean;
@@ -1069,11 +1075,97 @@ export type Database = {
           id?: string;
           institution?: string;
           name?: string;
+          notify_assessments?: boolean;
+          notify_group?: boolean;
+          notify_study?: boolean;
           onboarding_completed_at?: string | null;
           semester?: number | null;
           show_in_ranking?: boolean;
           theme?: string;
           updated_at?: string;
+        };
+        Relationships: [];
+      };
+      push_rank_snapshots: {
+        Row: {
+          group_id: string;
+          position: number;
+          user_id: string;
+          week_start: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          group_id: string;
+          position: number;
+          user_id: string;
+          week_start: string;
+        };
+        Update: {
+          group_id?: string;
+          position?: number;
+          user_id?: string;
+          week_start?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "push_rank_snapshots_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "groups";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      push_sent: {
+        Row: {
+          day: string;
+          kind: string;
+          sent_at: string;
+          title: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          day: string;
+          kind: string;
+          sent_at?: string;
+          title: string;
+          user_id: string;
+        };
+        Update: {
+          day?: string;
+          kind?: string;
+          sent_at?: string;
+          title?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      push_subscriptions: {
+        Row: {
+          auth: string;
+          created_at: string;
+          endpoint: string;
+          id: string;
+          p256dh: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          auth: string;
+          created_at?: string;
+          endpoint: string;
+          id?: string;
+          p256dh: string;
+          user_id: string;
+        };
+        Update: {
+          auth?: string;
+          created_at?: string;
+          endpoint?: string;
+          id?: string;
+          p256dh?: string;
+          user_id?: string;
         };
         Relationships: [];
       };
@@ -1558,6 +1650,15 @@ export type Database = {
         }[];
       };
       new_invite_code: { Args: { p_name: string }; Returns: string };
+      push_rank_overtakes: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          back_to: number;
+          missing: number;
+          passer: string;
+          user_id: string;
+        }[];
+      };
       ranking_period_start: { Args: { p_period: string; p_today: string }; Returns: string };
       refresh_goals_event: { Args: { p_day: string; p_user: string }; Returns: undefined };
       refresh_streak_event: { Args: { p_day: string; p_user: string }; Returns: undefined };
@@ -1602,6 +1703,7 @@ export type Database = {
           saved_version: number;
         }[];
       };
+      save_push_subscription: { Args: { p_auth: string; p_endpoint: string; p_p256dh: string }; Returns: undefined };
       shows_in_ranking: { Args: { p_user: string }; Returns: boolean };
       sp_day: { Args: { p_at: string }; Returns: string };
       storage_used: { Args: Record<PropertyKey, never>; Returns: number };

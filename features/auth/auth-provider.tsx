@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { AuthStatus } from "@/lib/auth/gate";
 import { clearLocalDb } from "@/lib/db/local";
 import { clearNotebookMemory } from "@/lib/notebook/sync";
+import { disablePushOnThisDevice } from "@/lib/push/client";
 import { clearDeviceCache, isPersistedKey, LAST_USER_KEY, sessionEnded } from "@/lib/query/device-cache";
 import { getSupabase } from "@/lib/supabase/client";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
@@ -128,6 +129,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     leavingRef.current = true;
+    // This device stops getting her notifications (a shared tablet): a moment at most, so leaving
+    // never waits for the network.
+    await Promise.race([disablePushOnThisDevice(), new Promise((done) => setTimeout(done, 1500))]);
     // Before the request: leaving must not depend on how fast (or whether) the network answers.
     forgetLastUser();
     // "local": only this device (the default, "global", ends the session on every device), and the
