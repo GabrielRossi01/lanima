@@ -165,7 +165,15 @@ test("teclado: pular para o conteúdo, o menu em ordem e o foco sempre visível"
   for (let i = 0; i < 14; i++) {
     await page.keyboard.press("Tab");
     const inNav = await nav.evaluate((n) => n.contains(document.activeElement));
-    if (inNav) names.push(await page.evaluate(() => (document.activeElement?.textContent ?? "").trim()));
+    // The tablet's portrait rail shows only icons: their names are in aria-label.
+    if (inNav) {
+      names.push(
+        await page.evaluate(() => {
+          const el = document.activeElement;
+          return (el?.getAttribute("aria-label") || el?.textContent || "").trim();
+        }),
+      );
+    }
     const shown = await ring();
     // Past the last control the focus leaves the page (a short screen on a phone): done.
     if (shown === "nada") break;

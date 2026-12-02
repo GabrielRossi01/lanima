@@ -22,7 +22,13 @@ test.describe("Desempenho", () => {
   // Measured without the service worker: its copies have no transfer size.
   test.use({ serviceWorkers: "block" });
 
-  test("o JS inicial do Início cabe no orçamento, sem 3D, PDF nem OCR", async ({ page, account }, info) => {
+  test("o JS inicial do Início cabe no orçamento, sem 3D, PDF nem OCR", async ({
+    page,
+    account,
+    browserName,
+  }, info) => {
+    // The bundle is the same in every browser; WebKit's resource timing reports no sizes (0 KB).
+    test.skip(browserName !== "chromium", "Medido no Chromium: o WebKit não informa o tamanho dos scripts.");
     expect(account.id).toBeTruthy();
     await page.goto("/inicio");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

@@ -9,6 +9,8 @@ interface AvatarProps {
   size?: 32 | 40 | 48 | 64 | 96;
   color?: SubjectColor | "brand";
   ring?: boolean;
+  /** Inside a control already named (a link "Perfil e configurações"): hidden from screen readers. */
+  decorative?: boolean;
   className?: string;
 }
 
@@ -27,13 +29,22 @@ const sizes = {
   96: "size-24 text-3xl",
 } as const;
 
-export function Avatar({ name, src, size = 40, color = "brand", ring = false, className }: AvatarProps) {
+export function Avatar({
+  name,
+  src,
+  size = 40,
+  color = "brand",
+  ring = false,
+  decorative = false,
+  className,
+}: AvatarProps) {
   const initials = name ? initialsOf(name) : "";
   const label = name ?? "Perfil";
   return (
     <div
-      role="img"
-      aria-label={label}
+      role={decorative ? undefined : "img"}
+      aria-label={decorative ? undefined : label}
+      aria-hidden={decorative || undefined}
       className={cn(
         "relative flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold",
         sizes[size],

@@ -23,13 +23,15 @@ export function ProfileCard({ compact = false, onNavigate, active = false }: Pro
     return (
       <Link
         href="/perfil"
-        aria-label="Perfil e configurações"
         aria-current={active ? "page" : undefined}
         title="Perfil e configurações"
         onClick={onNavigate}
         className="flex size-11 items-center justify-center rounded-full"
       >
-        <Avatar size={40} name={name} src={avatarUrl} />
+        {/* The photo or initials are a picture of her, not a label: the link's name is its text
+            (an aria-label without the initials it shows fails WCAG 2.5.3, label in name). */}
+        <Avatar size={40} name={name} src={avatarUrl} decorative />
+        <span className="sr-only">Perfil e configurações</span>
       </Link>
     );
   }
