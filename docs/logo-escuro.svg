@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="72" viewBox="0 0 300 72" role="img" aria-label="Lanima">
+  <rect x="0" y="8" width="56" height="56" rx="16" fill="#2B3D4A"/>
+  <g transform="translate(12 20) scale(1.333)" fill="none" stroke="#C2CFD8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 3c0 6 14 12 14 18M19 3c0 6-14 12-14 18M8 6h8M8 18h8M10 12h4"/>
+  </g>
+  <text x="74" y="51" fill="#ECEEED" font-family="Fraunces, Georgia, 'Times New Roman', serif" font-size="40" font-weight="600" letter-spacing="-0.8">Lanima</text>
+</svg>
