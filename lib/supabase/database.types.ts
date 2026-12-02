@@ -1462,6 +1462,7 @@ export type Database = {
         }[];
       };
       current_streak: { Args: { p_day: string; p_user: string }; Returns: number };
+      delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       extension_project_preview: {
         Args: { p_code: string };
         Returns: {
@@ -1547,6 +1548,13 @@ export type Database = {
           joined_at: string;
           name: string;
           user_id: string;
+        }[];
+      };
+      my_storage_objects: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          bucket_id: string;
+          name: string;
         }[];
       };
       new_invite_code: { Args: { p_name: string }; Returns: string };

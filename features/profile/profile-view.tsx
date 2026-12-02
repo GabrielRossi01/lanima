@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Camera, Download } from "lucide-react";
+import { Camera, Download, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ThemePicker } from "@/components/layout/theme-picker";
@@ -26,6 +26,7 @@ import {
 } from "@/lib/profile/profile";
 import { friendlyError } from "@/lib/supabase/errors";
 import { AvatarPicker } from "./avatar-picker";
+import { DeleteAccountSheet } from "./delete-sheet";
 import { ExportDataSheet } from "./export-sheet";
 import { useAvatarUrl, useProfile, useUpdateProfile } from "./queries";
 
@@ -152,6 +153,7 @@ function PrivacyCard({ profile }: { profile: Profile }) {
   const update = useUpdateProfile();
   const queryClient = useQueryClient();
   const [exporting, setExporting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   return (
     <Card padding="compact" className="gap-2">
       <CardHeader title="Privacidade e dados" />
@@ -180,12 +182,29 @@ function PrivacyCard({ profile }: { profile: Profile }) {
         </Button>
         <SignOutButton size="s" />
       </div>
+      <div aria-hidden className="mt-1.5 mb-0.5 h-px bg-line" />
+      <button
+        type="button"
+        onClick={() => setDeleting(true)}
+        className="inline-flex min-h-11 items-center gap-2 self-start rounded-md px-1 text-sm font-semibold text-danger-text hover:bg-surface-alt"
+      >
+        <Trash2 aria-hidden size={18} strokeWidth={1.75} />
+        Excluir conta
+      </button>
       <ExportDataSheet open={exporting} onClose={() => setExporting(false)} userId={profile.id} />
+      <DeleteAccountSheet
+        open={deleting}
+        onClose={() => setDeleting(false)}
+        onExport={() => {
+          setDeleting(false);
+          setExporting(true);
+        }}
+      />
     </Card>
   );
 }
 
-/** Perfil e configurações (Perfil.html). Notifications and "Excluir conta" arrive later in phase 11. */
+/** Perfil e configurações (Perfil.html). Notifications arrive later in phase 11. */
 export function ProfileView() {
   const { data: profile, isError, refetch } = useProfile();
 

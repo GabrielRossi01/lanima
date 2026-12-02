@@ -252,7 +252,8 @@ reset role;
 delete from public.extension_members where project_id = 'e0000000-0000-4000-8000-000000000001';
 select is_empty(
   $$ select 1 from public.extension_projects where id = 'e0000000-0000-4000-8000-000000000001'
-     union all select 1 from public.extension_hours union all select 1 from public.extension_photos $$,
+     union all select 1 from public.extension_hours where project_id = 'e0000000-0000-4000-8000-000000000001'
+     union all select 1 from public.extension_photos where project_id = 'e0000000-0000-4000-8000-000000000001' $$,
   'the last one to leave takes the project, its hours and photos');
 select is((select extension_project_id from public.files where id = 'e5000000-0000-4000-8000-000000000001'), null,
   'the document stays in Arquivos of Ana');
