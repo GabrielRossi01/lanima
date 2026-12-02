@@ -6,7 +6,8 @@
  * value), links inside a sentence (WCAG 2.5.8 "inline"),
  * the skip link (keyboard only) and visually hidden inputs behind a visible control.
  */
-export function smallTargets(): string[] {
+// `void`: page.evaluate(smallTargets) passes no argument.
+export function smallTargets(scope: string | void): string[] {
   const SIZE = 44;
   const selector =
     "button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=tab], [role=radio], [role=switch], [role=checkbox], summary";
@@ -24,7 +25,9 @@ export function smallTargets(): string[] {
     const label = el.closest("label");
     return Boolean(label && label.contains(hit));
   };
-  for (const el of document.querySelectorAll<HTMLElement>(selector)) {
+  // `scope`: only the controls inside it (an open sheet: what is behind it can't be touched).
+  const root = (scope && document.querySelector(scope)) || document;
+  for (const el of root.querySelectorAll<HTMLElement>(selector)) {
     const rect = el.getBoundingClientRect();
     if (rect.width <= 1 || rect.height <= 1) continue;
     const style = getComputedStyle(el);

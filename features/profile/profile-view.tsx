@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Camera } from "lucide-react";
+import { Camera, Download } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ThemePicker } from "@/components/layout/theme-picker";
@@ -26,6 +26,7 @@ import {
 } from "@/lib/profile/profile";
 import { friendlyError } from "@/lib/supabase/errors";
 import { AvatarPicker } from "./avatar-picker";
+import { ExportDataSheet } from "./export-sheet";
 import { useAvatarUrl, useProfile, useUpdateProfile } from "./queries";
 
 function detailsOf(profile: Profile) {
@@ -150,6 +151,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
 function PrivacyCard({ profile }: { profile: Profile }) {
   const update = useUpdateProfile();
   const queryClient = useQueryClient();
+  const [exporting, setExporting] = useState(false);
   return (
     <Card padding="compact" className="gap-2">
       <CardHeader title="Privacidade e dados" />
@@ -173,13 +175,17 @@ function PrivacyCard({ profile }: { profile: Profile }) {
         description="O grupo vê só pontos, horas, metas e testes concluídos e a sequência"
       />
       <div className="flex flex-wrap gap-2 pt-1">
+        <Button variant="secondary" size="s" icon={Download} onClick={() => setExporting(true)}>
+          Exportar meus dados
+        </Button>
         <SignOutButton size="s" />
       </div>
+      <ExportDataSheet open={exporting} onClose={() => setExporting(false)} userId={profile.id} />
     </Card>
   );
 }
 
-/** Perfil e configurações (Perfil.html). Notifications and data export arrive in phase 11. */
+/** Perfil e configurações (Perfil.html). Notifications and "Excluir conta" arrive later in phase 11. */
 export function ProfileView() {
   const { data: profile, isError, refetch } = useProfile();
 
