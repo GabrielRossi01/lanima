@@ -138,7 +138,10 @@ test.describe("Exportar meus dados", () => {
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"])
           .analyze();
         return [
-          ...result.violations.map((v) => `${v.id}: ${v.help}`),
+          // With where and what (axe's summary), so a CI failure says which text and colors.
+          ...result.violations.map(
+            (v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(" ")} → ${n.failureSummary ?? ""}`).join(" | ")}`,
+          ),
           ...(await page.evaluate(smallTargets, "dialog[open]")),
         ];
       };
