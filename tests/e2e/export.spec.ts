@@ -2,11 +2,13 @@ import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import type { Download, Page } from "@playwright/test";
 import JSZip from "jszip";
+import { todayIn } from "../../lib/dates/calendar";
 import { adminClient, seedGoal, seedSubject } from "./helpers/accounts";
 import { seedFile, seedHours, seedPhoto, seedProject, seedTeam } from "./helpers/extension";
 import { expect, test } from "./helpers/fixtures";
 import { classmate } from "./helpers/groups";
 import { lineStroke, seedNotebook } from "./helpers/notebook";
+import { settled } from "./helpers/motion";
 import { smallTargets } from "./helpers/targets";
 
 /** Opens "Exportar meus dados" from Perfil and waits for the sizes (her data was read). */
@@ -47,7 +49,8 @@ test.describe("Exportar meus dados", () => {
     await sheet.getByRole("button", { name: "Exportar" }).click();
 
     const done = page.getByRole("dialog", { name: "Seus dados estão prontos" });
-    const name = `lanima-dados-${new Date().toLocaleDateString("sv-SE")}.zip`;
+    // The day on her clock (the browser's São Paulo), not the test machine's (UTC in CI).
+    const name = `lanima-dados-${todayIn(new Date())}.zip`;
     await expect(done.getByRole("list", { name: "Partes" }).getByRole("listitem")).toContainText([`${name}Dados ·`]);
     const download = page.waitForEvent("download");
     await done.getByRole("button", { name: `Baixar ${name}` }).click();
@@ -129,6 +132,7 @@ test.describe("Exportar meus dados", () => {
       await page.emulateMedia({ colorScheme: scheme });
       await seedFile(account, "Aula 1.pdf", null);
       const problems = async () => {
+        await settled(page);
         const result = await new AxeBuilder({ page })
           .include("dialog[open]")
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"])

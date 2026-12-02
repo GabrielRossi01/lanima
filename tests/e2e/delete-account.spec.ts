@@ -5,6 +5,7 @@ import { seedFile, seedProject, seedTeam, teamOf } from "./helpers/extension";
 import { expect, test } from "./helpers/fixtures";
 import { classmate, seedGroup } from "./helpers/groups";
 import { codeFrom, latestEmailTo } from "./helpers/mailpit";
+import { settled } from "./helpers/motion";
 import { smallTargets } from "./helpers/targets";
 
 async function openDelete(page: Page) {
@@ -97,6 +98,7 @@ test.describe("Excluir conta", () => {
     }) => {
       await page.emulateMedia({ colorScheme: scheme });
       const problems = async () => {
+        await settled(page);
         const result = await new AxeBuilder({ page })
           .include("dialog[open]")
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"])
