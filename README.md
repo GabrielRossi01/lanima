@@ -1,4 +1,4 @@
-<h1>
+<h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/logo-escuro.svg">
     <img src="docs/logo.svg" alt="Lanima" width="260">
