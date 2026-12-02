@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { CalendarClock, Pencil, Plus, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { CheckButton } from "@/components/ui/check-button";
@@ -21,6 +21,7 @@ import {
   isAssessmentKind,
   isCompleted,
   isExam,
+  isSubstitute,
   upcomingAssessments,
   type AssessmentForm,
   type AssessmentRow,
@@ -137,7 +138,18 @@ export function AssessmentFormSheet({ open, onClose, subjectId, today, assessmen
 }
 
 /** Countdown pill: "14 dias", "amanhã", "hoje", or the past in muted style. Red for make-up exams. */
-export function Countdown({ date, today, exam = false }: { date: IsoDate; today: IsoDate; exam?: boolean }) {
+export function Countdown({
+  date,
+  today,
+  exam = false,
+  sub = false,
+}: {
+  date: IsoDate;
+  today: IsoDate;
+  exam?: boolean;
+  /** A substitute test: dark amber. */
+  sub?: boolean;
+}) {
   const n = daysBetween(today, date);
   const text = n === 0 ? "hoje" : n === 1 ? "amanhã" : n > 0 ? `${n} dias` : relativeDays(today, date);
   return (
@@ -148,9 +160,11 @@ export function Countdown({ date, today, exam = false }: { date: IsoDate; today:
           ? "bg-subtle text-fg-2"
           : exam
             ? "bg-exam text-white"
-            : n <= 7
-              ? "bg-hl-pink text-ink"
-              : "bg-surface-alt text-accent",
+            : sub
+              ? "bg-sub text-white"
+              : n <= 7
+                ? "bg-hl-pink text-ink"
+                : "bg-surface-alt text-accent",
       )}
     >
       {text}
@@ -183,14 +197,19 @@ export function AssessmentList({ subjectId, assessments, today, compact = false 
   const row = (a: AssessmentRow) => {
     const done = isCompleted(a);
     const exam = isExam(a) && !done;
-    const Icon = exam ? TriangleAlert : CalendarClock;
+    const sub = isSubstitute(a) && !done;
+    const Icon = exam ? TriangleAlert : sub ? RotateCcw : CalendarClock;
     return (
       <li
         key={a.id}
         className={cn(
           "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border-l-4 py-2 pr-2",
           compact ? "pl-2.5" : "pl-1",
-          exam ? "border-danger bg-exam-tint" : "border-transparent bg-surface-alt",
+          exam
+            ? "border-danger bg-exam-tint"
+            : sub
+              ? "border-warning bg-sub-tint"
+              : "border-transparent bg-surface-alt",
         )}
       >
         {compact ? (
@@ -198,7 +217,7 @@ export function AssessmentList({ subjectId, assessments, today, compact = false 
             aria-hidden
             size={18}
             strokeWidth={1.75}
-            className={cn("mr-1 shrink-0", exam ? "text-danger-text" : "text-accent")}
+            className={cn("mr-1 shrink-0", exam ? "text-danger-text" : sub ? "text-warning-text" : "text-accent")}
           />
         ) : (
           <CheckButton
@@ -220,8 +239,10 @@ export function AssessmentList({ subjectId, assessments, today, compact = false 
             {a.title}
           </span>
           <span className="text-xs wrap-break-word text-fg-2">
-            <span className={cn(exam && "font-semibold text-danger-text")}>{assessmentKindLabel(a.kind)}</span> ·{" "}
-            {formatDate(a.date)}
+            <span className={cn(exam && "font-semibold text-danger-text", sub && "font-semibold text-warning-text")}>
+              {assessmentKindLabel(a.kind)}
+            </span>{" "}
+            · {formatDate(a.date)}
             {a.description ? ` · ${a.description}` : ""}
           </span>
         </div>
@@ -230,7 +251,7 @@ export function AssessmentList({ subjectId, assessments, today, compact = false 
             Concluída
           </span>
         ) : (
-          <Countdown date={a.date} today={today} exam={exam} />
+          <Countdown date={a.date} today={today} exam={exam} sub={sub} />
         )}
         {!compact && (
           <span className="ml-auto flex shrink-0">

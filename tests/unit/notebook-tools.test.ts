@@ -15,8 +15,9 @@ function fresh(saved?: unknown) {
 describe("cores e ferramentas do caderno", () => {
   beforeEach(() => fresh());
 
-  it("caneta e lápis têm 6 cores, o marca-texto 5, sem repetir", () => {
-    expect(PEN_COLORS).toHaveLength(6);
+  it("caneta e lápis têm 10 cores (com o preto), o marca-texto 5, sem repetir", () => {
+    expect(PEN_COLORS).toHaveLength(10);
+    expect(PEN_COLORS).toContain("preto");
     expect(MARKER_COLORS).toHaveLength(5);
     expect(PEN_COLORS.filter((c) => (MARKER_COLORS as readonly string[]).includes(c))).toEqual([]);
     expect(colorsFor("lapis")).toBe(PEN_COLORS);

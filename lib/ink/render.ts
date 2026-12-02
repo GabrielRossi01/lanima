@@ -20,9 +20,13 @@ const INK: Record<InkTheme, Record<InkColor, string>> = {
     esmeralda: "#2F7A55",
     roxo: "#6B4FA0",
     laranja: "#B8621B",
+    preto: "#111418",
+    marinho: "#1F3A8A",
+    pink: "#B8337A",
+    marrom: "#7A4E2D",
     ...PASTELS,
   },
-  // Lighter shades, to be read on the dark page (grafite turns white).
+  // Lighter shades, to be read on the dark page (grafite and preto turn white).
   dark: {
     grafite: "#ECEEED",
     azul: "#9FB5C4",
@@ -30,6 +34,10 @@ const INK: Record<InkTheme, Record<InkColor, string>> = {
     esmeralda: "#7FCFA3",
     roxo: "#B9A2E8",
     laranja: "#F2A65E",
+    preto: "#FFFFFF",
+    marinho: "#9DB8F5",
+    pink: "#F08CC4",
+    marrom: "#D9A77E",
     ...PASTELS,
   },
 };
@@ -47,6 +55,10 @@ const HIGHLIGHT_DARK: Record<InkColor, string> = {
   esmeralda: "#3D6651",
   roxo: "#54486E",
   laranja: "#6E6230",
+  preto: "#54486E",
+  marinho: "#34586E",
+  pink: "#6E3F50",
+  marrom: "#6E6230",
 };
 
 export const PAPER: Record<InkTheme, { page: string; dot: string; rule: string }> = {

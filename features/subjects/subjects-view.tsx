@@ -18,6 +18,7 @@ import { formatSchedule } from "@/lib/subjects/schedule";
 import {
   assessmentPill,
   isExam,
+  isSubstitute,
   matchesFilter,
   sortSummaries,
   summarize,
@@ -171,6 +172,7 @@ export function SubjectsView() {
                 schedule={formatSchedule(subject.schedule_slots) || undefined}
                 nextAssessment={next ? assessmentPill(next, today!) : "Sem provas marcadas"}
                 exam={next !== undefined && isExam(next)}
+                sub={next !== undefined && isSubstitute(next)}
                 progress={progress}
                 counts={{
                   notes: notebooks.filter((n) => n.subjectId === subject.id).length,

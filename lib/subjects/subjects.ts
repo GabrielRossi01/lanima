@@ -19,12 +19,13 @@ export function toSubject(row: SubjectRow): Subject {
   return { ...row, color, schedule_slots: parseSlots(row.schedule_slots) };
 }
 
-export const ASSESSMENT_KINDS = ["prova", "pratica", "exame", "seminario", "entrega"] as const;
+export const ASSESSMENT_KINDS = ["prova", "pratica", "substitutiva", "exame", "seminario", "entrega"] as const;
 export type AssessmentKind = (typeof ASSESSMENT_KINDS)[number];
 
 export const ASSESSMENT_KIND_LABEL: Record<AssessmentKind, string> = {
   prova: "Prova",
   pratica: "Prova prática",
+  substitutiva: "Substitutiva",
   exame: "Exame",
   seminario: "Seminário",
   entrega: "Entrega",
@@ -43,9 +44,14 @@ export function isExam(assessment: Pick<AssessmentRow, "kind">): boolean {
   return assessment.kind === "exame";
 }
 
+/** Substitute test ("prova substitutiva"): shown in dark amber wherever it appears. */
+export function isSubstitute(assessment: Pick<AssessmentRow, "kind">): boolean {
+  return assessment.kind === "substitutiva";
+}
+
 /** Tests, as opposed to seminars and hand-ins. */
 export function isTest(assessment: Pick<AssessmentRow, "kind">): boolean {
-  return assessment.kind === "prova" || assessment.kind === "pratica" || isExam(assessment);
+  return assessment.kind === "prova" || assessment.kind === "pratica" || isSubstitute(assessment) || isExam(assessment);
 }
 
 /** Checked by the student. Lists saved on the device before this column existed don't have it. */

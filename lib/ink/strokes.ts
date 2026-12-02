@@ -22,6 +22,10 @@ export const INK_COLORS = [
   "esmeralda",
   "roxo",
   "laranja",
+  "preto",
+  "marinho",
+  "pink",
+  "marrom",
   // Highlighter.
   "amarelo",
   "rosa",
@@ -32,13 +36,18 @@ export const INK_COLORS = [
 export type InkColor = (typeof INK_COLORS)[number];
 
 /** Each writing tool has its own colors: picking one never changes the tool. */
+// Grafite first: the default, and what an unknown saved color goes back to.
 export const PEN_COLORS = [
   "grafite",
+  "preto",
   "azul",
+  "marinho",
   "vermelho",
+  "pink",
   "esmeralda",
   "roxo",
   "laranja",
+  "marrom",
 ] as const satisfies readonly InkColor[];
 export const MARKER_COLORS = ["amarelo", "rosa", "verde", "celeste", "lilas"] as const satisfies readonly InkColor[];
 

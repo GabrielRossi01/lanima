@@ -297,6 +297,38 @@ test.describe("Início", () => {
     await expect(page).toHaveURL(new RegExp(`/materias/${bio.id}$`));
   });
 
+  test("substitutiva: marcada pelo formulário, em âmbar na lista, no quadro e no cartão da matéria", async ({
+    page,
+    account,
+  }) => {
+    const bio = await seedSubject(account, { name: "Biofísica", color: "celeste" });
+    await page.goto(`/materias/${bio.id}`);
+    await page.getByRole("tab", { name: "Avaliações" }).click();
+    await page.getByRole("button", { name: "Nova avaliação" }).click();
+    const sheet = page.getByRole("dialog", { name: "Nova avaliação" });
+    await sheet.getByLabel("Nome").fill("Sub da P1");
+    await sheet.getByLabel("Tipo").selectOption({ label: "Substitutiva" });
+    await sheet.getByLabel("Data").fill(formatDate(addDays(today(), 3)));
+    await sheet.getByRole("button", { name: "Salvar" }).click();
+    await expect(page.getByText("Avaliação marcada", { exact: true })).toBeVisible();
+
+    const row = page.getByRole("listitem").filter({ hasText: "Sub da P1" });
+    await expect(row).toContainText(`Substitutiva · ${formatDate(addDays(today(), 3))}`);
+    await expect(row).toHaveClass(/bg-sub-tint/);
+    const { data } = await adminClient().from("assessments").select("kind").eq("user_id", account.id).throwOnError();
+    expect(data.map((a) => a.kind)).toEqual(["substitutiva"]);
+
+    await page.goto("/inicio");
+    const card = page.getByRole("region", { name: "Próximas provas" }).getByRole("listitem");
+    await expect(card).toContainText("Substitutiva");
+    // Dark amber, the same in both themes (--sub).
+    expect(await card.locator("a").evaluate((a) => getComputedStyle(a).backgroundColor)).toBe("rgb(138, 75, 15)");
+
+    await page.goto("/materias");
+    const pill = page.getByRole("link", { name: /Biofísica/ }).getByText("Sub da P1 em 3 dias");
+    await expect(pill).toBeVisible();
+  });
+
   test("o texto da busca cabe no campo", async ({ page, account }) => {
     void account;
     await page.goto("/inicio");

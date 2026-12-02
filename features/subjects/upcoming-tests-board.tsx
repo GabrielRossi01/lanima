@@ -1,4 +1,4 @@
-import { TriangleAlert } from "lucide-react";
+import { RotateCcw, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { Card, CardHeader } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
@@ -8,6 +8,7 @@ import {
   assessmentKindLabel,
   distinctColors,
   isExam,
+  isSubstitute,
   isTest,
   upcomingAssessments,
   type AssessmentRow,
@@ -27,17 +28,19 @@ interface TestCardProps {
 function TestCard({ test, subject, color, today }: TestCardProps) {
   const n = daysBetween(today, test.date);
   const exam = isExam(test);
+  const sub = isSubstitute(test);
   return (
     <li className="flex min-w-0">
       <Link
         href={`/materias/${subject.id}`}
         className={cn(
           "flex min-w-0 flex-1 flex-col gap-2 rounded-lg p-3.5 no-underline transition-transform duration-150 hover:-translate-y-0.5 motion-reduce:transform-none",
-          exam ? "bg-exam text-white" : cn(SUBJECT_BG[color], "text-ink"),
+          exam ? "bg-exam text-white" : sub ? "bg-sub text-white" : cn(SUBJECT_BG[color], "text-ink"),
         )}
       >
         <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold">
           {exam && <TriangleAlert aria-hidden size={14} strokeWidth={2} className="shrink-0" />}
+          {sub && <RotateCcw aria-hidden size={14} strokeWidth={2} className="shrink-0" />}
           <span className="truncate">{assessmentKindLabel(test.kind)}</span>
         </span>
         <span className="font-serif text-[28px] leading-8 font-semibold">
@@ -61,14 +64,19 @@ interface UpcomingTestsBoardProps {
   today: IsoDate;
 }
 
-/** "Próximas provas": one card per test, each in a color of its own; make-up exams are always red. */
+/**
+ * "Próximas provas": one card per test, each in a color of its own; make-up exams are always red,
+ * substitute tests always dark amber.
+ */
 export function UpcomingTestsBoard({ assessments, subjects, today }: UpcomingTestsBoardProps) {
   const subjectOf = new Map(subjects.map((s) => [s.id, s]));
   const tests = upcomingAssessments(assessments, today).filter((a) => isTest(a) && subjectOf.has(a.subject_id));
   const shown = tests.slice(0, BOARD_SIZE);
   const rest = tests.length - shown.length;
   const colors = distinctColors(
-    shown.filter((t) => !isExam(t)).map((t) => ({ id: t.id, color: subjectOf.get(t.subject_id)!.color })),
+    shown
+      .filter((t) => !isExam(t) && !isSubstitute(t))
+      .map((t) => ({ id: t.id, color: subjectOf.get(t.subject_id)!.color })),
   );
   return (
     <Card aria-label="Próximas provas">

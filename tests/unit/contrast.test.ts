@@ -45,6 +45,11 @@ const TEXT_PAIRS: Pair[] = [
   ["text", "exam-tint"],
   ["text-2", "exam-tint"],
   ["danger-text", "exam-tint"],
+  // Substitute tests.
+  ["white", "sub"],
+  ["text", "sub-tint"],
+  ["text-2", "sub-tint"],
+  ["warning-text", "sub-tint"],
   // Selected filter chip: inverted colors.
   ["bg", "text"],
 ];

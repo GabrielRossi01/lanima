@@ -15,6 +15,8 @@ interface SubjectCardProps {
   nextAssessment?: string;
   /** The next assessment is a make-up exam: red pill. */
   exam?: boolean;
+  /** The next assessment is a substitute test: dark amber pill. */
+  sub?: boolean;
   /** % of syllabus topics done */
   progress: number;
   counts: { notes: number; summaries: number; files: number };
@@ -32,6 +34,7 @@ export function SubjectCard({
   schedule,
   nextAssessment,
   exam = false,
+  sub = false,
   progress,
   counts,
 }: SubjectCardProps) {
@@ -50,7 +53,7 @@ export function SubjectCard({
         <span
           className={cn(
             "inline-flex h-[26px] max-w-full items-center gap-1.5 self-start rounded-full px-2.5 text-xs font-semibold",
-            exam ? "bg-exam text-white" : "bg-surface-alt text-accent",
+            exam ? "bg-exam text-white" : sub ? "bg-sub text-white" : "bg-surface-alt text-accent",
           )}
         >
           <CalendarClock aria-hidden size={14} strokeWidth={1.75} className="shrink-0" />

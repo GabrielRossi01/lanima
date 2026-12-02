@@ -10,7 +10,7 @@ export const AI_MESSAGES: Record<AiFailure, { title: string; description: string
   limite_app: {
     title: "As gerações do Lanima acabaram por hoje",
     description:
-      "O plano gratuito de IA é dividido entre todo mundo. Amanhã libera de novo; seus resumos e testes salvos continuam aqui.",
+      "As gerações de IA do Lanima são divididas entre todo mundo. Amanhã libera de novo; seus resumos e testes salvos continuam aqui.",
   },
   ocupado: {
     title: "O serviço de IA está ocupado",

@@ -42,6 +42,7 @@ import {
   distinctColors,
   isCompleted,
   isExam,
+  isSubstitute,
   isTest,
   matchesFilter,
   nextAssessment,
@@ -270,11 +271,13 @@ describe("matérias", () => {
     expect(isCompleted({} as AssessmentRow)).toBe(false);
   });
 
-  it("exame é uma prova; seminário e entrega não são", () => {
+  it("substitutiva e exame são provas; seminário e entrega não são", () => {
     const kinds = ASSESSMENT_KINDS.filter((kind) => isTest({ kind }));
-    expect(kinds).toEqual(["prova", "pratica", "exame"]);
+    expect(kinds).toEqual(["prova", "pratica", "substitutiva", "exame"]);
     expect(ASSESSMENT_KINDS.filter((kind) => isExam({ kind }))).toEqual(["exame"]);
+    expect(ASSESSMENT_KINDS.filter((kind) => isSubstitute({ kind }))).toEqual(["substitutiva"]);
     expect(assessmentKindLabel("exame")).toBe("Exame");
+    expect(assessmentKindLabel("substitutiva")).toBe("Substitutiva");
     expect(assessmentKindLabel("desconhecido")).toBe("desconhecido");
   });
 

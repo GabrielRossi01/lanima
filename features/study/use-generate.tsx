@@ -12,7 +12,7 @@ import { AiRequestError, runAi } from "./ai-client";
 import { remainingKey } from "./queries";
 
 export const AI_NOTICE =
-  "Para resumir e criar testes, o texto dos arquivos é enviado a um serviço de IA gratuito. Não envie dados pessoais ou de pacientes.";
+  "Para resumir e criar testes, o texto dos arquivos é enviado a um serviço de IA. Não envie dados pessoais ou de pacientes.";
 
 /**
  * One AI generation at a time: the privacy notice the first time (section 7.12, "Entendi" saved in
