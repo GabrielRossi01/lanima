@@ -1,0 +1,32 @@
+{
+  "pt": {
+    "03-materias-ipad": 5.533333,
+    "04a-envio-ipad": 8.033333,
+    "04b-resumo-ipad": 3.866667,
+    "04c-config-ipad": 5,
+    "04d-questao-ipad": 4.066667,
+    "05-caderno-ipad": 22.733333,
+    "06-foco-ipad": 10.833333,
+    "07-atlas-ipad": 9.066667,
+    "08-ranking-ipad": 5.066667,
+    "09-inicio-desktop": 3.433333,
+    "09-inicio-galaxy": 2.9,
+    "09-inicio-ipad": 2.9,
+    "09-inicio-iphone": 2.9
+  },
+  "en": {
+    "03-materias-ipad": 5.4,
+    "04a-envio-ipad": 7.933333,
+    "04b-resumo-ipad": 3.833333,
+    "04c-config-ipad": 5.066667,
+    "04d-questao-ipad": 4.066667,
+    "05-caderno-ipad": 22.966667,
+    "06-foco-ipad": 10.866667,
+    "07-atlas-ipad": 13.2,
+    "08-ranking-ipad": 5.066667,
+    "09-inicio-desktop": 3.333333,
+    "09-inicio-galaxy": 3.033333,
+    "09-inicio-ipad": 2.933333,
+    "09-inicio-iphone": 2.666667
+  }
+}

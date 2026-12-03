@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Copied from node_modules by scripts/copy-vendor.mjs.
     "public/vendor/**",
+    // The commercial (Remotion) is a project of its own, with its own lint.
+    "video/**",
   ]),
 ]);
 
